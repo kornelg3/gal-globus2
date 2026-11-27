@@ -1,4 +1,7 @@
-(function () {
+(() => {
+  const ENABLED = true;
+  if (!ENABLED) return;
+
   const CONFIG = Object.assign({
     track: ".gd-track",
     canvas: "#gdVideoCanvas",
@@ -91,9 +94,7 @@
   function initScrollVideo() {
     const isMobile = window.innerWidth < 992;
 
-    if (!gsap.core.globals().ScrollTrigger) {
-      gsap.registerPlugin(ScrollTrigger);
-    }
+    gsap.registerPlugin(ScrollTrigger);
 
     const canvas = dom("canvas");
     const ctx = canvas.getContext("2d");
@@ -132,11 +133,31 @@
       video.playsInline = true;
       video.loop = false;
       video.crossOrigin = "anonymous";
+    }
+
+    function loadVideo() {
+      if (!video || video.src) return;
       video.src = videoSrc;
       video.load();
     }
 
-    const MobileFrames = (function () {
+    function whenNear(callback) {
+      const track = dom("track");
+      if (!track || !("IntersectionObserver" in window)) {
+        callback();
+        return;
+      }
+      const io = new IntersectionObserver((entries) => {
+        if (skipFrames) return;
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          callback();
+        }
+      }, { rootMargin: "200% 0px" });
+      io.observe(track);
+    }
+
+    const MobileFrames = (() => {
       if (!isMobile) return null;
       const base = (canvas.getAttribute("data-frames-src-mobile") || "").replace(/\/?$/, "/");
       const count = parseInt(canvas.getAttribute("data-frames-count-mobile"), 10) || 0;
@@ -170,22 +191,13 @@
         shown = k;
       }
 
-      const track = dom("track");
-      if (track && "IntersectionObserver" in window) {
-        const io = new IntersectionObserver((entries) => {
-          if (skipFrames) return;
-          if (entries.some((e) => e.isIntersecting)) { loadAll(); io.disconnect(); }
-        }, { rootMargin: "200% 0px" });
-        io.observe(track);
-      } else {
-        loadAll();
-      }
+      whenNear(loadAll);
 
       return {
         count: count,
         loadAll: loadAll,
-        show: function (progress) { draw(Math.min(count - 1, Math.floor(progress * (count - 1)))); },
-        redraw: function () { draw(current); }
+        show: (progress) => { draw(Math.min(count - 1, Math.floor(progress * (count - 1)))); },
+        redraw: () => { draw(current); }
       };
     })();
 
@@ -320,7 +332,7 @@
       v2.addEventListener("playing", function onPlaying() {
         v2.removeEventListener("playing", onPlaying);
         if (window.GlobeMap && window.GlobeMap.enabled()) {
-          setTimeout(function () { window.GlobeMap.prepare().catch(function () {}); }, 150);
+          setTimeout(() => { window.GlobeMap.prepare().catch(() => {}); }, 150);
         }
       });
 
@@ -331,7 +343,7 @@
       if (v2.readyState >= 1) start();
       else v2.addEventListener("loadedmetadata", start, { once: true });
 
-      const stall = setTimeout(function () {
+      const stall = setTimeout(() => {
         if (v2.readyState < 2) finish();
       }, SECOND_VIDEO_TIMEOUT);
 
@@ -404,7 +416,7 @@
       const track = dom("track");
       if (track) {
         const top = track.getBoundingClientRect().top + window.scrollY + track.offsetHeight - window.innerHeight;
-        window.scrollTo(0, Math.max(0, top));
+        scrollToY(Math.max(0, top), false);
       }
       setLoader(true);
       showMap();
@@ -434,12 +446,13 @@
       if (skipFrames) {
         skipFrames = false;
         if (MobileFrames) MobileFrames.loadAll();
+        else loadVideo();
       }
 
       resetting = true;
       const track = dom("track");
       const top = track ? track.getBoundingClientRect().top + window.scrollY : window.scrollY;
-      window.scrollTo({ top: top, behavior: "smooth" });
+      scrollToY(top, true);
 
       let fallback;
       function done() {
@@ -448,7 +461,7 @@
         resetting = false;
         if (MobileFrames) MobileFrames.show(0);
         else {
-          video.addEventListener("seeked", function () { drawFrame(); }, { once: true });
+          video.addEventListener("seeked", () => { drawFrame(); }, { once: true });
           video.currentTime = 0;
         }
         ScrollTrigger.refresh();
@@ -488,6 +501,12 @@
       buildTimeline();
       ScrollTrigger.refresh();
     });
+    whenNear(loadVideo);
+  }
+
+  function scrollToY(top, smooth) {
+    if (window.lenis) window.lenis.scrollTo(top, { immediate: !smooth, force: true });
+    else window.scrollTo({ top: top, behavior: smooth ? "smooth" : "auto" });
   }
 
   const MAP_PROVIDER = {
@@ -510,7 +529,7 @@
 
   const MAPBOX_TOKEN = "pk.eyJ1Ijoia29ybmVsZzMiLCJhIjoiY211cXZsczA2MDFvODJ5cXh4amljdnFoOCJ9.tqLNW3kToz6EGIYgqIYhSw";
 
-  const Mapbox = (function () {
+  const Mapbox = (() => {
     const LIB = {
       js: "https://api.mapbox.com/mapbox-gl-js/v3.14.0/mapbox-gl.js",
       css: "https://api.mapbox.com/mapbox-gl-js/v3.14.0/mapbox-gl.css"
@@ -529,7 +548,7 @@
     function load() {
       if (loading) return loading;
       if (window.mapboxgl) return (loading = Promise.resolve());
-      loading = new Promise(function (resolve, reject) {
+      loading = new Promise((resolve, reject) => {
         const css = document.createElement("link");
         css.rel = "stylesheet";
         css.href = LIB.css;
@@ -537,7 +556,7 @@
         const js = document.createElement("script");
         js.src = LIB.js;
         js.onload = resolve;
-        js.onerror = function (e) {
+        js.onerror = (e) => {
           loading = null;
           reject(e);
         };
@@ -557,7 +576,7 @@
 
   const MAPBOX_TIMEOUT = 6000;
 
-  const DealerMap = (function () {
+  const DealerMap = (() => {
     const loading = {};
     let map = null;
 
@@ -571,7 +590,7 @@
       if (name === "mapbox") return Mapbox.load();
       if (loading[name]) return loading[name];
       const cfg = MAP_PROVIDER[name];
-      loading[name] = new Promise(function (resolve, reject) {
+      loading[name] = new Promise((resolve, reject) => {
         const css = document.createElement("link");
         css.rel = "stylesheet";
         css.href = cfg.css;
@@ -621,8 +640,8 @@
         title: label || ""
       }).addTo(map);
 
-      map.on("click", function () { map.scrollWheelZoom.enable(); });
-      map.on("mouseout", function () { map.scrollWheelZoom.disable(); });
+      map.on("click", () => { map.scrollWheelZoom.enable(); });
+      map.on("mouseout", () => { map.scrollWheelZoom.disable(); });
     }
 
     function giveUp(why) {
@@ -666,14 +685,14 @@
         .addTo(mbMap);
 
       let settled = false;
-      mbMap.on("load", function () { settled = true; });
-      mbMap.on("error", function (e) {
+      mbMap.on("load", () => { settled = true; });
+      mbMap.on("error", (e) => {
         const err = e && e.error;
         if (Mapbox.isFatal(err)) giveUp("HTTP " + err.status);
       });
 
       (function check() {
-        setTimeout(function () {
+        setTimeout(() => {
           if (settled || !mbMap) return;
           if (document.hidden) { check(); return; }
           if (!mbMap.isStyleLoaded()) giveUp("timeout");
@@ -687,12 +706,12 @@
       current = { lat: lat, lng: lng, label: label };
       const kind = !mbBroken && Mapbox.token() ? "mapbox" : "leaflet";
 
-      loadAssets(kind).then(function () {
+      loadAssets(kind).then(() => {
         if (!el.isConnected) return;
         if (kind === "mapbox") mountMapbox(el, lat, lng, label);
         else mountLeaflet(el, lat, lng, label);
         el.classList.remove("is-loading");
-      }).catch(function () {
+      }).catch(() => {
         if (kind === "mapbox") { giveUp("biblioteka"); return; }
         el.classList.remove("is-loading");
         el.classList.add("is-error");
@@ -711,9 +730,9 @@
   function findDealerBySlug(slug) {
     if (!slug) return null;
     let hit = null;
-    (DEALERS || []).forEach(function (cont) {
-      (cont.countries || []).forEach(function (c) {
-        (c.dealers || []).forEach(function (d, i) {
+    (DEALERS || []).forEach((cont) => {
+      (cont.countries || []).forEach((c) => {
+        (c.dealers || []).forEach((d, i) => {
           if (!hit && dealerSlug(d) === slug) hit = { continentId: cont.id, countryId: c.id, dealerIndex: i };
         });
       });
@@ -749,17 +768,17 @@
     if (!d) return;
     const url = dealerShareUrl(d);
     if (navigator.share && window.matchMedia("(hover: none)").matches) {
-      navigator.share({ title: d.name + " — Galeon dealer", url: url }).catch(function () {});
+      navigator.share({ title: d.name + " — Galeon dealer", url: url }).catch(() => {});
       return;
     }
     if (!btn.dataset.label) btn.dataset.label = btn.textContent;
-    const done = function () {
+    const done = () => {
       btn.textContent = "Link copied";
       clearTimeout(btn.copiedTimer);
-      btn.copiedTimer = setTimeout(function () { btn.textContent = btn.dataset.label; }, 1800);
+      btn.copiedTimer = setTimeout(() => { btn.textContent = btn.dataset.label; }, 1800);
     };
 
-    const fallback = function () { try { window.prompt("Copy link:", url); } catch (e) {} };
+    const fallback = () => { try { window.prompt("Copy link:", url); } catch (e) {} };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(done, fallback);
     } else {
@@ -784,16 +803,16 @@
   }
 
   function countDealers(cont) {
-    return (cont.countries || []).reduce(function (n, c) { return n + (c.dealers || []).length; }, 0);
+    return (cont.countries || []).reduce((n, c) => { return n + (c.dealers || []).length; }, 0);
   }
 
   function findContinent(id) {
-    return (DEALERS || []).filter(function (c) { return c.id === id; })[0] || null;
+    return (DEALERS || []).filter((c) => { return c.id === id; })[0] || null;
   }
 
   function findCountry(cont, id) {
     if (!cont) return null;
-    return (cont.countries || []).filter(function (c) { return c.id === id; })[0] || null;
+    return (cont.countries || []).filter((c) => { return c.id === id; })[0] || null;
   }
 
   function dealerRow(attr, value, name, sub) {
@@ -809,8 +828,8 @@
 
   function renderContinentsView() {
     const conts = DEALERS || [];
-    const total = conts.reduce(function (n, c) { return n + countDealers(c); }, 0);
-    const countries = conts.reduce(function (n, c) { return n + (c.countries || []).length; }, 0);
+    const total = conts.reduce((n, c) => { return n + countDealers(c); }, 0);
+    const countries = conts.reduce((n, c) => { return n + (c.countries || []).length; }, 0);
 
     return (
       '<p class="dealer-panel__eyebrow">Galeon dealer network</p>' +
@@ -818,7 +837,7 @@
       '<p class="dealer-panel__meta">' + conts.length + " continents &middot; " +
       countries + " countries &middot; " + total + " locations</p>" +
       '<ul class="dealer-list">' +
-      conts.map(function (c) {
+      conts.map((c) => {
         return dealerRow("data-go-continent", c.id, c.name,
           (c.countries || []).length + " countries · " + countDealers(c) + " locations");
       }).join("") +
@@ -833,7 +852,7 @@
       '<p class="dealer-panel__meta">' + (cont.countries || []).length + " countries &middot; " +
       countDealers(cont) + " locations</p>" +
       '<ul class="dealer-list">' +
-      (cont.countries || []).map(function (c) {
+      (cont.countries || []).map((c) => {
         const n = (c.dealers || []).length;
         return dealerRow("data-go-country", c.id, c.name, n + (n === 1 ? " location" : " locations"));
       }).join("") +
@@ -847,7 +866,7 @@
       '<h2 class="dealer-panel__title">' + dealerEscape(country.name) + "</h2>" +
       '<p class="dealer-panel__meta">' + (country.dealers || []).length + " locations</p>" +
       '<ul class="dealer-list">' +
-      (country.dealers || []).map(function (d, i) {
+      (country.dealers || []).map((d, i) => {
         return dealerRow("data-go-dealer", String(i), d.name, d.address || "");
       }).join("") +
       "</ul>"
@@ -896,7 +915,7 @@
   }
 
   function crumbText(parts) {
-    return parts.map(function (p) { return String(p).replace(/ /g, " "); }).join(" › ");
+    return parts.map((p) => { return String(p).replace(/ /g, " "); }).join(" › ");
   }
 
   function renderDealerPanel() {
@@ -1011,20 +1030,20 @@
     const openAll = dom("openAll");
 
     setDealerPanelOpen(false);
-    ["endCta", "mapToolbar"].forEach(function (key) {
+    ["endCta", "mapToolbar"].forEach((key) => {
       const el = dom(key);
       if (el && !el.classList.contains("is-visible")) el.inert = true;
     });
 
     if (closeBtn) closeBtn.addEventListener("click", closeDealerPanel);
-    if (backBtn) backBtn.addEventListener("click", function () {
+    if (backBtn) backBtn.addEventListener("click", () => {
       dealerGoBack();
       focusPanelTitle();
     });
-    if (openAll) openAll.addEventListener("click", function () { openDealerPanel(null); });
+    if (openAll) openAll.addEventListener("click", () => { openDealerPanel(null); });
 
     if (body) {
-      body.addEventListener("click", function (e) {
+      body.addEventListener("click", (e) => {
         const share = e.target.closest("[data-share-dealer]");
         if (share) {
           shareCurrentDealer(share);
@@ -1041,7 +1060,7 @@
       });
     }
 
-    document.addEventListener("keydown", function (e) {
+    document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       const panel = dom("panel");
       if (!panel || !panel.classList.contains("is-open")) {
@@ -1056,6 +1075,7 @@
 
   function init() {
     const canvas = dom("canvas");
+    if (!canvas || !window.gsap || !window.ScrollTrigger) return;
     readDealers();
     if (window.GlobeMap) window.GlobeMap.init({
       dealers: DEALERS,
@@ -1072,9 +1092,6 @@
     initDealerPanel();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  if (document.readyState === "complete") init();
+  else window.addEventListener("load", init);
 })();

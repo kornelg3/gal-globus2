@@ -1,5 +1,4 @@
-
-window.GlobeMap = (function () {
+window.GlobeMap = (() => {
   const STYLE = "mapbox://styles/kornelg3/cmup5zrur005w01skdjanduen";
 
   const START = { center: [14, 46], zoom: 3.2 };
@@ -87,22 +86,22 @@ window.GlobeMap = (function () {
   }
 
   function addMarkers() {
-    dealers.forEach(function (cont) {
+    dealers.forEach((cont) => {
       const ll = CONTINENT_LNGLAT[cont.id];
       if (ll) {
         const el = pinElement("map-pin--continent", cont.name, host.countDealers(cont));
-        el.addEventListener("click", function () {
+        el.addEventListener("click", () => {
           if (isMobile()) host.goTo("continent", { continentId: cont.id, countryId: null });
           else host.openPanel(cont.id);
         });
         markers.push({ kind: "continent", continentId: cont.id, el: el,
           marker: new window.mapboxgl.Marker({ element: el }).setLngLat(ll).addTo(map) });
       }
-      (cont.countries || []).forEach(function (c) {
+      (cont.countries || []).forEach((c) => {
         if (typeof c.lat !== "number" || typeof c.lng !== "number") return;
         const el = pinElement("map-pin--country", c.name, (c.dealers || []).length);
         el.style.display = "none";
-        el.addEventListener("click", function () {
+        el.addEventListener("click", () => {
           if (isMobile()) {
             host.goTo("country", { continentId: cont.id, countryId: c.id });
             setPanelOpen(true);
@@ -114,11 +113,11 @@ window.GlobeMap = (function () {
         markers.push({ kind: "country", continentId: cont.id, countryId: c.id, el: el,
           marker: new window.mapboxgl.Marker({ element: el }).setLngLat([c.lng, c.lat]).addTo(map) });
 
-        (c.dealers || []).forEach(function (d, i) {
+        (c.dealers || []).forEach((d, i) => {
           if (typeof d.lat !== "number" || typeof d.lng !== "number") return;
           const del = pinElement("map-pin--dealer", d.name, null);
           del.style.display = "none";
-          del.addEventListener("click", function () {
+          del.addEventListener("click", () => {
             host.goTo("dealer", { continentId: cont.id, countryId: c.id, dealerIndex: i });
           });
           markers.push({ kind: "dealer", continentId: cont.id, countryId: c.id, index: i, el: del,
@@ -146,7 +145,7 @@ window.GlobeMap = (function () {
       return true;
     }
     const b = new window.mapboxgl.LngLatBounds();
-    list.forEach(function (m) { b.extend(m.marker.getLngLat()); });
+    list.forEach((m) => { b.extend(m.marker.getLngLat()); });
     map.fitBounds(b, { padding: padding(withPanel), maxZoom: maxZoom, duration: 1400 });
     return true;
   }
@@ -191,13 +190,13 @@ window.GlobeMap = (function () {
   }
 
   function continentIsos(contId) {
-    const cont = dealers.find(function (c) { return c.id === contId; });
+    const cont = dealers.find((c) => { return c.id === contId; });
     return cont ? (cont.countries || []).map(isoOf).filter(Boolean) : [];
   }
 
   function countryIso(contId, countryId) {
-    const cont = dealers.find(function (c) { return c.id === contId; });
-    const country = cont && cont.countries.find(function (c) { return c.id === countryId; });
+    const cont = dealers.find((c) => { return c.id === contId; });
+    const country = cont && cont.countries.find((c) => { return c.id === countryId; });
     return (country && isoOf(country)) || "--";
   }
 
@@ -206,7 +205,7 @@ window.GlobeMap = (function () {
     if (!contId || !REGION[contId]) return ["==", "1", "0"];
     const own = continentIsos(contId);
     let other = [];
-    dealers.forEach(function (c) { if (c.id !== contId) other = other.concat(continentIsos(c.id)); });
+    dealers.forEach((c) => { if (c.id !== contId) other = other.concat(continentIsos(c.id)); });
     return ["all", BASE_FILTER, ["any",
       ["in", ISO_PROP, ["literal", own]],
       ["all", REGION[contId], ["!", ["in", ISO_PROP, ["literal", other]]]]]];
@@ -215,7 +214,7 @@ window.GlobeMap = (function () {
   function addHighlightLayers() {
     map.addSource("hl-countries", { type: "vector", url: "mapbox://mapbox.country-boundaries-v1" });
 
-    const firstSymbol = (map.getStyle().layers || []).find(function (l) { return l.type === "symbol"; });
+    const firstSymbol = (map.getStyle().layers || []).find((l) => { return l.type === "symbol"; });
     const before = firstSymbol ? firstSymbol.id : undefined;
     map.addLayer({ id: "hl-fill", type: "fill", source: "hl-countries", "source-layer": "country_boundaries",
       filter: ["==", "1", "0"],
@@ -238,7 +237,7 @@ window.GlobeMap = (function () {
     if (t && t.closest && t.closest(".globe-pin")) return;
     let best = null;
     let bestD = HIT_RADIUS;
-    markers.forEach(function (m) {
+    markers.forEach((m) => {
       if (m.el.style.display === "none") return;
       const p = map.project(m.marker.getLngLat());
       const d = Math.hypot(p.x - e.point.x, p.y - e.point.y);
@@ -264,7 +263,7 @@ window.GlobeMap = (function () {
     const chip = host.dom("globeBack");
     if (chip) chip.hidden = !(isMobile() && nav && nav.view === "continent");
 
-    markers.forEach(function (m) {
+    markers.forEach((m) => {
       let visible;
 
       if (m.kind === "continent") visible = m.continentId !== contId;
@@ -287,9 +286,9 @@ window.GlobeMap = (function () {
       map.flyTo({ center: start().center, zoom: start().zoom, padding: padding(false), duration: 1400 });
       return;
     }
-    const pick = function (fn) { return markers.filter(fn); };
+    const pick = (fn) => { return markers.filter(fn); };
     if (dealerIdx !== null) {
-      const hit = pick(function (m) { return m.kind === "dealer" && m.countryId === countryId && m.index === dealerIdx; });
+      const hit = pick((m) => { return m.kind === "dealer" && m.countryId === countryId && m.index === dealerIdx; });
       if (hit.length) {
         map.flyTo({ center: hit[0].marker.getLngLat(), zoom: Math.max(map.getZoom(), MAX_ZOOM),
           padding: padding(withPanel), duration: 1200 });
@@ -297,12 +296,12 @@ window.GlobeMap = (function () {
       return;
     }
     if (countryId) {
-      if (!frame(pick(function (m) { return m.kind === "dealer" && m.countryId === countryId; }), COUNTRY_ZOOM)) {
-        frame(pick(function (m) { return m.kind === "country" && m.countryId === countryId; }), COUNTRY_ZOOM);
+      if (!frame(pick((m) => { return m.kind === "dealer" && m.countryId === countryId; }), COUNTRY_ZOOM)) {
+        frame(pick((m) => { return m.kind === "country" && m.countryId === countryId; }), COUNTRY_ZOOM);
       }
       return;
     }
-    frameContinent(contId, pick(function (m) { return m.kind === "country" && m.continentId === contId; }));
+    frameContinent(contId, pick((m) => { return m.kind === "country" && m.continentId === contId; }));
   }
 
   const CONTINENT_BOUNDS = {
@@ -318,7 +317,7 @@ window.GlobeMap = (function () {
     const box = CONTINENT_BOUNDS[contId];
     if (!box) { frame(list, 5); return; }
     const b = new window.mapboxgl.LngLatBounds(box[0], box[1]);
-    list.forEach(function (m) { b.extend(m.marker.getLngLat()); });
+    list.forEach((m) => { b.extend(m.marker.getLngLat()); });
     map.fitBounds(b, { padding: padding(withPanel), maxZoom: 5, duration: 1400 });
   }
 
@@ -327,7 +326,7 @@ window.GlobeMap = (function () {
 
   function prefetch() {
     if (fly) return;
-    if (token()) host.mapbox.load().catch(function () {});
+    if (token()) host.mapbox.load().catch(() => {});
   }
 
   function flyFrom() {
@@ -339,7 +338,7 @@ window.GlobeMap = (function () {
     map.jumpTo(flyFrom());
     map.easeTo(Object.assign({}, start(), {
       duration: FLY_MS,
-      easing: function (t) { return 1 - Math.pow(1 - t, 3); }
+      easing: (t) => { return 1 - Math.pow(1 - t, 3); }
     }));
   }
 
@@ -348,7 +347,7 @@ window.GlobeMap = (function () {
   function flyToUser() {
     const target = start();
     if (target === europeStart()) return;
-    setTimeout(function () {
+    setTimeout(() => {
       if (!map || (shownKey && shownKey !== "||") || map.isMoving()) return;
       map.flyTo(Object.assign({}, target, { padding: padding(false), duration: HOME_FLY_MS }));
     }, HOME_PAUSE);
@@ -358,8 +357,8 @@ window.GlobeMap = (function () {
     if (ready) return ready;
     const el = host.dom("globeMap");
     if (!el) return Promise.reject();
-    ready = host.mapbox.load().then(function () {
-      return new Promise(function (resolve, reject) {
+    ready = host.mapbox.load().then(() => {
+      return new Promise((resolve, reject) => {
         window.mapboxgl.accessToken = token();
         const cam = fly ? flyFrom() : europeStart();
         map = new window.mapboxgl.Map({
@@ -371,7 +370,7 @@ window.GlobeMap = (function () {
         });
         map.addControl(new window.mapboxgl.NavigationControl({ showCompass: false }), "top-right");
         const chip = host.dom("globeBack");
-        if (chip) chip.addEventListener("click", function () {
+        if (chip) chip.addEventListener("click", () => {
           host.goTo("continents", { continentId: null, countryId: null });
         });
         map.on("click", pickNearestPin);
@@ -383,7 +382,7 @@ window.GlobeMap = (function () {
             reject(err);
           }
         });
-        map.once("load", function () {
+        map.once("load", () => {
           addHighlightLayers();
           addMarkers();
           resolve(map);
@@ -391,7 +390,7 @@ window.GlobeMap = (function () {
       });
     });
 
-    ready.catch(function () {
+    ready.catch(() => {
       broken = true;
       if (map) { map.remove(); map = null; markers = []; }
       console.warn("[GlobeMap] Nie udalo sie wczytac Mapbox GL.");
@@ -415,7 +414,7 @@ window.GlobeMap = (function () {
       if (onFail) onFail();
     }
     const timer = setTimeout(fail, LOAD_TIMEOUT);
-    prepare().then(function () {
+    prepare().then(() => {
       clearTimeout(timer);
       if (settled) return;
       settled = true;
@@ -429,7 +428,7 @@ window.GlobeMap = (function () {
       el.classList.add("is-visible");
       onReady(el);
       if (!fly) flyToUser();
-    }).catch(function () {
+    }).catch(() => {
       clearTimeout(timer);
       fail();
     });
@@ -442,12 +441,12 @@ window.GlobeMap = (function () {
 
   return {
     init: init,
-    enabled: function () { return !!token() && !broken; },
+    enabled: () => { return !!token() && !broken; },
     prefetch: prefetch,
     prepare: prepare,
     show: show,
     hide: hide,
     sync: sync,
-    map: function () { return map; }
+    map: () => { return map; }
   };
 })();
