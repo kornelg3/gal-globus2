@@ -114,7 +114,6 @@
 
     let pendingDealer = sharedDealerFromUrl();
     let skipFrames = !!pendingDealer;
-    let resetting = false;
 
     const DIM_FROM = 0.8;
     const SECOND_VIDEO_TIMEOUT = 8000;
@@ -249,42 +248,42 @@
           start: "top top",
           end: "bottom bottom",
           scrub: true,
-          onUpdate: (self) => {
-            if (playingSecond || mapShown) return;
-
-            const HOLD_END = 0.22;
-
-            const videoProgress = Math.min(self.progress / (1 - HOLD_END), 1);
-
-            setEndDim(resetting ? 0 : videoProgress);
-
-            toggleEndButton(videoProgress >= 0.98);
-
-            if (MobileFrames) {
-              MobileFrames.show(videoProgress);
-              return;
-            }
-
-            const targetTime = video.duration * videoProgress;
-
-            if (Math.abs(video.currentTime - targetTime) > 0.01) {
-              video.addEventListener("seeked", function onSeeked() {
-                video.removeEventListener("seeked", onSeeked);
-                if (!playingSecond && !mapShown) drawFrame();
-              });
-              video.currentTime = targetTime;
-
-              video.play().then(() => video.pause()).catch(() => {});
-            }
-          }
+          onUpdate: (self) => render(self.progress)
         }
       });
+    }
+
+    function render(progress) {
+      if (playingSecond || mapShown) return;
+
+      const HOLD_END = 0.22;
+      const videoProgress = Math.min(progress / (1 - HOLD_END), 1);
+
+      setEndDim(videoProgress);
+      toggleEndButton(videoProgress >= 0.98);
+
+      if (MobileFrames) {
+        MobileFrames.show(videoProgress);
+        return;
+      }
+
+      const targetTime = video.duration * videoProgress;
+      if (Math.abs(video.currentTime - targetTime) <= 0.01) {
+        drawFrame();
+        return;
+      }
+      video.addEventListener("seeked", function onSeeked() {
+        video.removeEventListener("seeked", onSeeked);
+        if (!playingSecond && !mapShown) drawFrame();
+      });
+      video.currentTime = targetTime;
+      video.play().then(() => video.pause()).catch(() => {});
     }
 
     function toggleEndButton(show) {
       if (!endCta) return;
 
-      if (playingSecond || mapShown || resetting) show = false;
+      if (playingSecond || mapShown) show = false;
       endCta.classList.toggle("is-visible", show);
       endCta.inert = !show;
 
@@ -413,13 +412,16 @@
       playingSecond = true;
       toggleEndButton(false);
       if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
-      const track = dom("track");
-      if (track) {
-        const top = track.getBoundingClientRect().top + window.scrollY + track.offsetHeight - window.innerHeight;
-        scrollToY(Math.max(0, top), false);
-      }
+      scrollToEnd(false);
       setLoader(true);
       showMap();
+    }
+
+    function scrollToEnd(smooth) {
+      const track = dom("track");
+      if (!track) return;
+      const top = track.getBoundingClientRect().top + window.scrollY + track.offsetHeight - window.innerHeight;
+      scrollToY(Math.max(0, top), smooth);
     }
 
     function openPendingDealer() {
@@ -442,36 +444,14 @@
       playingSecond = false;
       pendingDealer = null;
       endDim.classList.remove("is-out");
-      setEndDim(0);
       if (skipFrames) {
         skipFrames = false;
         if (MobileFrames) MobileFrames.loadAll();
         else loadVideo();
       }
 
-      resetting = true;
-      const track = dom("track");
-      const top = track ? track.getBoundingClientRect().top + window.scrollY : window.scrollY;
-      scrollToY(top, true);
-
-      let fallback;
-      function done() {
-        window.removeEventListener("scroll", onScroll);
-        clearTimeout(fallback);
-        resetting = false;
-        if (MobileFrames) MobileFrames.show(0);
-        else {
-          video.addEventListener("seeked", () => { drawFrame(); }, { once: true });
-          video.currentTime = 0;
-        }
-        ScrollTrigger.refresh();
-      }
-      function onScroll() {
-        if (Math.abs(window.scrollY - top) < 2) done();
-      }
-      window.addEventListener("scroll", onScroll, { passive: true });
-      fallback = setTimeout(done, 1500);
-      onScroll();
+      scrollToEnd(true);
+      if (timeline) render(timeline.scrollTrigger.progress);
     }
 
     if (endButton) endButton.addEventListener("click", onFindDealer);
