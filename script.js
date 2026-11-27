@@ -3,8 +3,6 @@
     track: ".gd-track",
     canvas: "#gdVideoCanvas",
     shade: "#scrollShade",
-    mapImage: "#mapImage",
-    mapPins: "#mapPins",
     endCta: "#endCta",
     endButton: "#endButton",
     mapToolbar: "#mapToolbar",
@@ -50,7 +48,7 @@
 
     let playingSecond = false;
 
-    let finalImage = null;
+    let mapShown = false;
 
     let pendingDealer = sharedDealerFromUrl();
     let skipFrames = !!pendingDealer;
@@ -103,7 +101,7 @@
 
       function draw(i) {
         current = i;
-        if (playingSecond || finalImage) return;
+        if (playingSecond || mapShown) return;
         let k = i;
         while (k >= 0 && !ready[k]) k--;
         if (k < 0) return;
@@ -179,7 +177,7 @@
           end: "bottom bottom",
           scrub: true,
           onUpdate: (self) => {
-            if (playingSecond || finalImage) return;
+            if (playingSecond || mapShown) return;
 
             const HOLD_END = 0.22;
 
@@ -199,7 +197,7 @@
             if (Math.abs(video.currentTime - targetTime) > 0.01) {
               video.addEventListener("seeked", function onSeeked() {
                 video.removeEventListener("seeked", onSeeked);
-                if (!playingSecond && !finalImage) drawFrame();
+                if (!playingSecond && !mapShown) drawFrame();
               });
               video.currentTime = targetTime;
 
@@ -213,7 +211,7 @@
     function toggleEndButton(show) {
       if (!endCta) return;
 
-      if (playingSecond || finalImage || resetting) show = false;
+      if (playingSecond || mapShown || resetting) show = false;
       endCta.classList.toggle("is-visible", show);
       endCta.inert = !show;
 
@@ -284,28 +282,34 @@
         cancelAnimationFrame(rafId);
         v2.pause();
         drawFrame(v2);
-        showFinalImage();
+        showMap();
       }
       v2.addEventListener("ended", finish);
       v2.addEventListener("error", finish);
     }
 
-    function showFinalImage() {
-      if (window.GlobeMap && window.GlobeMap.enabled()) {
-        window.GlobeMap.show(function (el) {
-          setLoader(false);
-          finalImage = el;
-          const shade = dom("shade");
-          if (shade) shade.classList.add("is-hidden");
-          setToolbar(true);
-          openPendingDealer();
-        }, function () {
-          setLoader(false);
-          showPhotoMap();
-        });
+    function showMap() {
+      const globe = window.GlobeMap;
+      if (!globe || !globe.enabled()) {
+        showFallback();
         return;
       }
-      showPhotoMap();
+      globe.show(() => {
+        setLoader(false);
+        mapShown = true;
+        const shade = dom("shade");
+        if (shade) shade.classList.add("is-hidden");
+        setToolbar(true);
+        openPendingDealer();
+      }, showFallback);
+    }
+
+    function showFallback() {
+      setLoader(false);
+      mapShown = true;
+      setToolbar(true);
+      if (pendingDealer) openPendingDealer();
+      else openDealerPanel(null);
     }
 
     function setToolbar(on) {
@@ -321,36 +325,15 @@
 
     function onFindDealer() {
       if (playingSecond) return;
-      const fly = window.GLOBE_FLY && window.GlobeMap && window.GlobeMap.enabled();
-      if (fly || !videoSrc2) {
-        playingSecond = true;
-        toggleEndButton(false);
-        endDim.classList.add("is-out");
-        if (fly) setLoader(true);
-        showFinalImage();
+      if (videoSrc2) {
+        playSecondVideo();
         return;
       }
-      playSecondVideo();
-    }
-
-    function showPhotoMap() {
-      const imgSrc = canvas.getAttribute("data-final-image");
-      const mapImage = dom("mapImage");
-      if (!imgSrc || !mapImage) return;
-
-      mapImage.onload = () => {
-        finalImage = mapImage;
-        mapImage.classList.add("is-visible");
-
-        const shade = dom("shade");
-        if (shade) shade.classList.add("is-hidden");
-
-        MapPins.mount(mapImage);
-        setToolbar(true);
-        setLoader(false);
-        openPendingDealer();
-      };
-      mapImage.src = imgSrc;
+      playingSecond = true;
+      toggleEndButton(false);
+      endDim.classList.add("is-out");
+      setLoader(true);
+      showMap();
     }
 
     function openSharedDealer() {
@@ -363,7 +346,7 @@
         window.scrollTo(0, Math.max(0, top));
       }
       setLoader(true);
-      showFinalImage();
+      showMap();
     }
 
     function openPendingDealer() {
@@ -375,17 +358,14 @@
     }
 
     function resetToGlobe() {
-      const mapImage = dom("mapImage");
       const shade = dom("shade");
 
       closeDealerPanel();
-      MapPins.unmount();
       if (window.GlobeMap) window.GlobeMap.hide();
       setToolbar(false);
-      if (mapImage) mapImage.classList.remove("is-visible");
       if (shade) shade.classList.remove("is-hidden");
 
-      finalImage = null;
+      mapShown = false;
       playingSecond = false;
       pendingDealer = null;
       endDim.classList.remove("is-out");
@@ -425,8 +405,7 @@
 
     window.addEventListener("resize", () => {
       resizeCanvas();
-      if (!finalImage) MobileFrames ? MobileFrames.redraw() : drawFrame();
-      else MapPins.layout();
+      if (!mapShown) MobileFrames ? MobileFrames.redraw() : drawFrame();
       ScrollTrigger.refresh();
     });
 
@@ -449,70 +428,6 @@
       ScrollTrigger.refresh();
     });
   }
-
-  const MapPins = (function () {
-    let layer = null;
-    let img = null;
-
-    function mount(mapImage) {
-      layer = dom("mapPins");
-      img = mapImage;
-      if (!layer || !Array.isArray(window.DEALERS)) return;
-
-      layer.innerHTML = window.DEALERS.map(function (cont) {
-        const n = countDealers(cont);
-        return (
-          '<button class="map-pin" type="button" data-continent="' + cont.id + '"' +
-          ' style="left:' + cont.pos.x + "%;top:" + cont.pos.y + '%"' +
-          ' aria-label="' + dealerEscape(cont.name) + ", " + n + ' locations">' +
-          '<span class="map-pin__dot"></span>' +
-          '<span class="map-pin__label">' + dealerEscape(cont.name) +
-          '<span class="map-pin__count">' + n + "</span></span>" +
-          "</button>"
-        );
-      }).join("");
-
-      layer.classList.add("is-active");
-      layer.addEventListener("click", onPinClick);
-      layout();
-    }
-
-    function onPinClick(e) {
-      const btn = e.target.closest(".map-pin");
-      if (!btn) return;
-      openDealerPanel(btn.getAttribute("data-continent"));
-    }
-
-    function unmount() {
-      if (!layer) return;
-      layer.removeEventListener("click", onPinClick);
-      layer.classList.remove("is-active");
-      layer.innerHTML = "";
-    }
-
-    function layout() {
-      if (!layer || !img || !img.naturalWidth) return;
-      const box = img.getBoundingClientRect();
-      const imgRatio = img.naturalWidth / img.naturalHeight;
-      const boxRatio = box.width / box.height;
-
-      let w, h;
-      if (boxRatio < imgRatio) {
-        h = box.height;
-        w = h * imgRatio;
-      } else {
-        w = box.width;
-        h = w / imgRatio;
-      }
-
-      layer.style.width = w + "px";
-      layer.style.height = h + "px";
-      layer.style.left = (box.width - w) / 2 + "px";
-      layer.style.top = (box.height - h) / 2 + "px";
-    }
-
-    return { mount: mount, unmount: unmount, layout: layout };
-  })();
 
   const MAP_PROVIDER = {
     leaflet: {
@@ -882,7 +797,6 @@
 
   function renderDealerView(cont, country, index) {
     const d = country.dealers[index];
-    const mapSrc = dom("canvas").getAttribute("data-final-image");
     const hasCoords = typeof d.lat === "number" && typeof d.lng === "number";
     const rows = [];
 
@@ -913,12 +827,7 @@
       (rows.length ? '<dl class="dealer-detail">' + rows.join("") + "</dl>" : "") +
       (links.length ? '<div class="dealer-detail__links">' + links.join("") + "</div>" : "") +
 
-      (hasCoords
-        ? '<div class="dealer-detail__map is-live is-loading"></div>'
-        : '<div class="dealer-detail__map" style="background-image:url(&quot;' + dealerEscape(mapSrc) +
-          '&quot;);background-position:' + cont.pos.x + "% " + cont.pos.y + '%">' +
-          '<span class="dealer-detail__crosshair"></span>' +
-          "</div>") +
+      (hasCoords ? '<div class="dealer-detail__map is-live is-loading"></div>' : "") +
 
       (d.page
         ? '<div class="dealer-detail__links"><button class="dealer-detail__link is-secondary" type="button" ' +
@@ -1086,23 +995,25 @@
     });
   }
 
-  if (window.GlobeMap) window.GlobeMap.init({
-    escape: dealerEscape,
-    countDealers: countDealers,
-    goTo: dealerGoTo,
-    openPanel: openDealerPanel,
-    setPanelOpen: setDealerPanelOpen,
-    dom: dom,
-    mapbox: Mapbox
-  });
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      initScrollVideo();
-      initDealerPanel();
+  function init() {
+    const canvas = dom("canvas");
+    if (window.GlobeMap) window.GlobeMap.init({
+      escape: dealerEscape,
+      countDealers: countDealers,
+      goTo: dealerGoTo,
+      openPanel: openDealerPanel,
+      setPanelOpen: setDealerPanelOpen,
+      dom: dom,
+      mapbox: Mapbox,
+      fly: !canvas.getAttribute("data-video-src-2")
     });
-  } else {
     initScrollVideo();
     initDealerPanel();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
   }
 })();

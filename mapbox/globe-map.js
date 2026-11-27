@@ -5,12 +5,10 @@ window.GlobeMap = (function () {
   const START = { center: [14, 46], zoom: 3.2 };
   const START_MOBILE = { center: [14, 46], zoom: 1.7 };
 
-  const FLY = !!window.GLOBE_FLY;
   const FLY_FROM_ZOOM = 0.4;
   const FLY_ZOOM = 2.0;
   const FLY_SPIN = 70;
   const FLY_MS = 2600;
-  if (FLY) START.zoom = FLY_ZOOM;
 
   const mobileMQ = window.matchMedia("(max-width: 860px)");
   function isMobile() { return mobileMQ.matches; }
@@ -39,7 +37,12 @@ window.GlobeMap = (function () {
   }
 
   let host = null;
-  function init(h) { host = h; }
+  let fly = false;
+  function init(h) {
+    host = h;
+    fly = !!h.fly;
+    if (fly) START.zoom = FLY_ZOOM;
+  }
 
   let withPanel = false;
 
@@ -311,7 +314,7 @@ window.GlobeMap = (function () {
   let broken = false;
 
   function prefetch() {
-    if (FLY) return;
+    if (fly) return;
     if (token()) host.mapbox.load().catch(function () {});
   }
 
@@ -346,7 +349,7 @@ window.GlobeMap = (function () {
     ready = host.mapbox.load().then(function () {
       return new Promise(function (resolve, reject) {
         window.mapboxgl.accessToken = token();
-        const cam = FLY ? flyFrom() : europeStart();
+        const cam = fly ? flyFrom() : europeStart();
         map = new window.mapboxgl.Map({
           container: el,
           style: STYLE,
@@ -396,7 +399,7 @@ window.GlobeMap = (function () {
     function fail() {
       if (settled) return;
       settled = true;
-      console.warn("[GlobeMap] Mapa sie nie wczytala — pokazuje zdjecie.");
+      console.warn("[GlobeMap] Mapa sie nie wczytala — pokazuje liste.");
       if (onFail) onFail();
     }
     const timer = setTimeout(fail, LOAD_TIMEOUT);
@@ -406,14 +409,14 @@ window.GlobeMap = (function () {
       settled = true;
       if (shownOnce) {
         sync(null);
-        if (!FLY) map.jumpTo(europeStart());
+        if (!fly) map.jumpTo(europeStart());
       }
       map.resize();
-      if (FLY) flyIn();
+      if (fly) flyIn();
       shownOnce = true;
       el.classList.add("is-visible");
       onReady(el);
-      if (!FLY) flyToUser();
+      if (!fly) flyToUser();
     }).catch(function () {
       clearTimeout(timer);
       fail();

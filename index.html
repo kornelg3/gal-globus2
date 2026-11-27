@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Galeon Yachts — Dealer network (makieta)</title>
+<title>Galeon Yachts — Dealer network (makieta, Mapbox fly-in)</title>
 <meta name="description" content="Step aboard Galeon yachts in immersive 3D. Walk through every deck, discover the details, and experience the craftsmanship before you ever set foot on board." />
 
 <meta name="robots" content="noindex, nofollow" />
@@ -40,6 +40,7 @@
 
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="mapbox/globe.css">
 
 </head>
 <body>
@@ -116,11 +117,16 @@
 
   <div class="gd-track">
     <div class="gd-canvas_wrapper">
-      <canvas id="gdVideoCanvas" class="gd-canvas" data-video-src="wideo-scroll.mp4" data-video-src-2="globe-2-vid.mp4" data-final-image="map-with-pins.jpg" data-frames-src-mobile="globe-m/" data-frames-count-mobile="169"></canvas>
+      <canvas id="gdVideoCanvas" class="gd-canvas" data-video-src="wideo-scroll.mp4" data-frames-src-mobile="globe-m/" data-frames-count-mobile="169"></canvas>
       <div id="scrollShade" class="gd-canvas_shade"></div>
-      <img id="mapImage" class="map-image" src="" alt="" aria-hidden="true" />
 
-      <div id="mapPins" class="map-pins"></div>
+      <div id="globeMap" class="globe-map"></div>
+      <div id="globeLoader" class="globe-loader" aria-hidden="true">
+        <div class="globe-loader__ring"></div>
+        <div class="globe-loader__label">Loading dealer map</div>
+      </div>
+
+      <button id="globeBack" class="globe-back" type="button" hidden>&larr; All continents</button>
 
       <div class="gd-canvas_gradient"></div>
 
@@ -184,6 +190,7 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
   <script src="dealers.js"></script>
+  <script src="mapbox/globe-map.js"></script>
   <script src="script.js"></script>
 
 </body>
