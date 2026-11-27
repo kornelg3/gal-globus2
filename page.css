@@ -92,166 +92,54 @@ a   { color: inherit; text-decoration: none; }
   width: auto;
 }
 
-.hero {
-  position: relative;
-  min-height: 52vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7rem 2.5rem 3.5rem;
-  overflow: hidden;
-  color: #ffffff;
-  background:
-    linear-gradient(180deg, rgba(13,34,53,0.48) 0%, rgba(13,34,53,0.70) 100%),
-    url("Galeon-570-hero.jpg") center / cover no-repeat;
-}
-
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.28) 100%);
-  pointer-events: none;
-}
-
-.hero__inner {
-  position: relative;
-  z-index: 2;
+.page-title {
+  margin: 0;
+  padding: 8rem 1.5rem 3rem;
   text-align: center;
-  max-width: 56rem;
-  animation: fadeUp 1s var(--ease) 0.1s both;
-}
-
-
-.hero__heading {
-font-family: var(--font-display);
-font-weight: 400;
-font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.2rem);
-line-height: 1.1;
-letter-spacing: 0.02em;
-text-transform: uppercase;
-margin: 0 0 1.5rem;
-color: #ffffff;
-}
-.hero__sub {
-  max-width: 36rem;
-  margin: 0 auto;
-  font-size: 1rem;
+  font-family: Michroma, var(--font);
+  font-size: clamp(1.75rem, 4vw, 3rem);
   font-weight: 400;
-  line-height: 1.65;
-  color: rgba(255,255,255,0.78);
+  color: var(--color-navy);
 }
 
-.models {
-  padding: 4rem 2.5rem 6rem;
-  background: var(--color-bg);
-}
+.is-dealers-k { background: #eef0f2; }
+.is-dealers-k .padding-global { padding: 0 1.5rem; }
+.is-dealers-k .container-large { max-width: 80rem; margin: 0 auto; }
+.is-dealers-k .padding-section-large { padding: 6rem 0; display: grid; gap: 1rem; }
+.dealers-continent-k { background: #ffffff; padding: 1.5rem 2rem; }
+.dealers-continent-summary-k { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.dealers-continent-summary-k h2 { font-size: 1.5rem; font-weight: 400; text-transform: uppercase; }
+.dealers-country-name-k { font-size: 0.875rem; text-transform: uppercase; }
+.dealers-link-k { display: block; padding: 0.15rem 0; font-size: 0.75rem; text-transform: uppercase; color: #1f3a5f; text-decoration: none; }
+.dealers-link-k:hover { text-decoration: underline; }
 
-.models__head {
-  max-width: 82.5rem;
-  margin: 0 auto 2.5rem;
-  text-align: center;
-}
-
-.models__heading {
-font-family: var(--font-display);
-font-weight: 400;
-font-size: clamp(1.1rem, 0.9rem + 1vw, 1.5rem);
-line-height: 1.2;
-letter-spacing: 0.02em;
-text-transform: uppercase;
-color: var(--color-navy);
-margin: 0;
-}
-
-.models__grid {
-  max-width: 82.5rem;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.5rem;
-}
-
-.model-card {
-  display: block;
-  background: var(--color-white);
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(13,34,53,0.06);
-  transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease);
-}
-
-.model-card:hover {
-  transform: translateY(-0.375rem);
-  box-shadow: 0 1.75rem 3.5rem -1rem rgba(13,34,53,0.20);
-}
-
-.model-card__media {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: #dde0e5;
-}
-
-.model-card__media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 1.3s var(--ease);
-}
-
-.model-card:hover .model-card__media img {
-  transform: scale(1.04);
-}
-
-.model-card__media::after {
+.dealers-continent-summary-k { list-style: none; }
+.dealers-continent-summary-k::-webkit-details-marker { display: none; }
+.dealers-continent-summary-k::after {
   content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 60%, rgba(13,34,53,0.12) 100%);
-  pointer-events: none;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 1rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+  transition: transform 0.2s ease;
 }
+.dealers-continent-k[open] > .dealers-continent-summary-k::after {
+  transform: translateY(25%) rotate(-135deg);
+}
+.dealers-continent-summary-k > * { margin-top: 0; margin-bottom: 0; }
+.dealers-continent-k[open] > .dealers-continent-summary-k { margin-bottom: 1.5rem; }
 
-.model-card__body {
-  padding: 1.75rem 2rem 2rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  border-top: 1px solid var(--color-line);
-}
-
-.model-card__name {
-font-family: var(--font-display);
-font-weight: 400;
-font-size: clamp(0.95rem, 0.8rem + 0.7vw, 1.2rem);
-line-height: 1;
-letter-spacing: 0.02em;
-text-transform: uppercase;
-color: var(--color-navy);
-margin: 0;
-}
-
-.model-card__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.model-card__cta .arrow {
-  display: inline-block;
-  transition: transform 0.4s var(--ease);
-}
-
-.model-card:hover .model-card__cta .arrow {
-  transform: translateX(0.35rem);
-}
+.dealers-continent-k [data-grouped] { column-count: 4; column-gap: 2rem; }
+.dealers-country-k { break-inside: avoid; padding-bottom: 2rem; }
+.dealers-country-k[data-country-long] { break-inside: auto; }
+.dealers-country-name-k { margin-top: 0; margin-bottom: 0.75rem; font-weight: 400; break-after: avoid; }
+.dealers-country-list-k > * { break-inside: avoid; }
+@media screen and (max-width: 991px) { .dealers-continent-k [data-grouped] { column-count: 3; } }
+@media screen and (max-width: 767px) { .dealers-continent-k [data-grouped] { column-count: 2; } }
+@media screen and (max-width: 479px) { .dealers-continent-k [data-grouped] { column-count: 1; } }
 
 .site-footer {
   background: var(--color-navy);
