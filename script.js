@@ -20,7 +20,8 @@
     panelCrumb: "#dealerPanelCrumb",
     panelClose: "#dealerPanelClose",
     dealerItem: "[data-continent-group] [data-dealer]",
-    dealerLink: "a"
+    dealerLink: "a",
+    mapboxToken: "pk.eyJ1Ijoia29ybmVsZzMiLCJhIjoiY211cXZsczA2MDFvODJ5cXh4amljdnFoOCJ9.tqLNW3kToz6EGIYgqIYhSw"
   }, window.GaleonDealersConfig);
 
   function dom(key) {
@@ -180,9 +181,9 @@
 
       function loadAll() { for (let i = 0; i < count; i++) load(i); }
 
-      function draw(i) {
+      function draw(i, force) {
         current = i;
-        if (playingSecond || mapShown) return;
+        if (!force && (playingSecond || mapShown)) return;
         let k = i;
         while (k >= 0 && !ready[k]) k--;
         if (k < 0) return;
@@ -196,7 +197,7 @@
         count: count,
         loadAll: loadAll,
         show: (progress) => { draw(Math.min(count - 1, Math.floor(progress * (count - 1)))); },
-        redraw: () => { draw(current); }
+        redraw: () => { draw(current, true); }
       };
     })();
 
@@ -457,10 +458,10 @@
     if (endButton) endButton.addEventListener("click", onFindDealer);
     if (backButton) backButton.addEventListener("click", resetToGlobe);
 
-    window.addEventListener("resize", () => {
+    ScrollTrigger.addEventListener("refresh", () => {
       resizeCanvas();
-      if (!mapShown) MobileFrames ? MobileFrames.redraw() : drawFrame();
-      ScrollTrigger.refresh();
+      if (MobileFrames) MobileFrames.redraw();
+      else drawFrame(mapShown && video2 ? video2 : null);
     });
 
     if (pendingDealer) openSharedDealer();
@@ -468,7 +469,6 @@
     if (MobileFrames) {
       resizeCanvas();
       buildTimeline();
-      ScrollTrigger.refresh();
       return;
     }
 
@@ -479,7 +479,7 @@
       video.currentTime = 0;
       drawFrame();
       buildTimeline();
-      ScrollTrigger.refresh();
+      render(timeline.scrollTrigger.progress);
     });
     whenNear(loadVideo);
   }
@@ -507,7 +507,6 @@
     zoom: 14
   };
 
-  const MAPBOX_TOKEN = "pk.eyJ1Ijoia29ybmVsZzMiLCJhIjoiY211cXZsczA2MDFvODJ5cXh4amljdnFoOCJ9.tqLNW3kToz6EGIYgqIYhSw";
 
   const Mapbox = (() => {
     const LIB = {
@@ -517,12 +516,7 @@
     let loading = null;
 
     function token() {
-      if (window.GALEON_MAPBOX_TOKEN) return window.GALEON_MAPBOX_TOKEN;
-      try {
-        const fromUrl = new URLSearchParams(window.location.search).get("mbtoken");
-        if (fromUrl !== null) return fromUrl;
-      } catch (e) {}
-      return MAPBOX_TOKEN;
+      return window.GALEON_MAPBOX_TOKEN || CONFIG.mapboxToken;
     }
 
     function load() {
@@ -627,7 +621,7 @@
     function giveUp(why) {
       if (mbBroken) return;
       mbBroken = true;
-      console.warn("[DealerMap] Mapbox nie wystartowal (" + why + ") — przechodze na CARTO.");
+      console.warn("[DealerMap] Mapbox failed (" + why + "), using CARTO.");
       if (mbMap) mbMap.remove();
       if (mbEl && mbEl.parentNode) mbEl.parentNode.removeChild(mbEl);
       mbMap = mbEl = mbMarker = null;
@@ -898,10 +892,17 @@
     return parts.map((p) => { return String(p).replace(/ /g, " "); }).join(" › ");
   }
 
+  function setNav(crumbLabel, backLabel) {
+    const crumb = dom("panelCrumb");
+    const back = dom("panelBack");
+    if (crumb) crumb.textContent = crumbLabel;
+    if (!back) return;
+    back.hidden = !backLabel;
+    if (backLabel) back.setAttribute("aria-label", backLabel);
+  }
+
   function renderDealerPanel() {
     const body = dom("panelBody");
-    const back = dom("panelBack");
-    const crumb = dom("panelCrumb");
     if (!body) return;
 
     const cont = DealerNav.continentId ? findContinent(DealerNav.continentId) : null;
@@ -912,27 +913,20 @@
     if (DealerNav.view === "dealer" && cont && country) {
       const dealer = country.dealers[DealerNav.dealerIndex];
       body.innerHTML = renderDealerView(cont, country, DealerNav.dealerIndex);
-      crumb.textContent = crumbText(["All locations", cont.name, country.name]);
-      back.hidden = false;
-      back.setAttribute("aria-label", "Back to " + country.name);
+      setNav(crumbText(["All locations", cont.name, country.name]), "Back to " + country.name);
       if (dealer && typeof dealer.lat === "number" && typeof dealer.lng === "number") {
         DealerMap.mount(dealerMapEl(), dealer.lat, dealer.lng, dealer.name);
       }
     } else if (DealerNav.view === "country" && cont && country) {
       body.innerHTML = renderCountryView(cont, country);
-      crumb.textContent = crumbText(["All locations", cont.name]);
-      back.hidden = false;
-      back.setAttribute("aria-label", "Back to " + cont.name);
+      setNav(crumbText(["All locations", cont.name]), "Back to " + cont.name);
     } else if (DealerNav.view === "continent" && cont) {
       body.innerHTML = renderContinentView(cont);
-      crumb.textContent = crumbText(["All locations"]);
-      back.hidden = false;
-      back.setAttribute("aria-label", "Back to all locations");
+      setNav(crumbText(["All locations"]), "Back to all locations");
     } else {
       DealerNav.view = "continents";
       body.innerHTML = renderContinentsView();
-      crumb.textContent = "";
-      back.hidden = true;
+      setNav("", "");
     }
 
     body.scrollTop = 0;
@@ -982,9 +976,9 @@
       panelReturnFocus = active && active !== document.body ? active : null;
       focusPanelTitle();
     } else if (!open && wasOpen) {
-      const back = panelReturnFocus;
+      const back = panelReturnFocus && panelReturnFocus.isConnected ? panelReturnFocus : dom("openAll");
       panelReturnFocus = null;
-      if (hadFocus && back && back.isConnected) back.focus({ preventScroll: true });
+      if (hadFocus && back) back.focus({ preventScroll: true });
     }
   }
 
@@ -1056,6 +1050,10 @@
   function init() {
     const canvas = dom("canvas");
     if (!canvas || !window.gsap || !window.ScrollTrigger) return;
+    ["panel", "globeMap"].forEach((key) => {
+      const el = dom(key);
+      if (el) el.setAttribute("data-lenis-prevent", "");
+    });
     readDealers();
     if (window.GlobeMap) window.GlobeMap.init({
       dealers: DEALERS,

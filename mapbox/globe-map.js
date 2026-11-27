@@ -393,7 +393,7 @@ window.GlobeMap = (() => {
     ready.catch(() => {
       broken = true;
       if (map) { map.remove(); map = null; markers = []; }
-      console.warn("[GlobeMap] Nie udalo sie wczytac Mapbox GL.");
+      console.warn("[GlobeMap] Mapbox GL failed to load.");
     });
     return ready;
   }
@@ -410,7 +410,7 @@ window.GlobeMap = (() => {
     function fail() {
       if (settled) return;
       settled = true;
-      console.warn("[GlobeMap] Mapa sie nie wczytala — pokazuje liste.");
+      console.warn("[GlobeMap] Map did not load, showing the list.");
       if (onFail) onFail();
     }
     const timer = setTimeout(fail, LOAD_TIMEOUT);

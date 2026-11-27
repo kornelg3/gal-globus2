@@ -7,6 +7,7 @@
 }
 
 .gd-track {
+  --gd-top: 4.5rem;
   position: relative;
   height: 400vh;
   margin-left: auto;
@@ -31,7 +32,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
   display: block;
   z-index: 1;
 }
@@ -78,7 +78,6 @@
 
 .map-pin {
   position: absolute;
-  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -87,13 +86,7 @@
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
-  font-family: "Galanogrotesque", "Helvetica Neue", Arial, sans-serif;
-  animation: pinIn 0.5s var(--gd-ease) both;
-}
-
-@keyframes pinIn {
-  from { opacity: 0; transform: translate(-50%, -30%) scale(0.7); }
-  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  font-family: inherit;
 }
 
 .map-pin__dot {
@@ -150,10 +143,6 @@
 
 .map-pin:hover .map-pin__label,
 .map-pin:focus-visible .map-pin__label { opacity: 1; transform: translateX(0); }
-.map-pin:hover .map-pin__dot {
-  transform: scale(1.25);
-  box-shadow: 0 0 0 0.35rem rgba(47, 127, 181, 0.45);
-}
 
 .map-toolbar {
   position: absolute;
@@ -181,7 +170,7 @@
   padding: 1.05rem 2.5rem;
   border: 0;
   border-radius: 999px;
-  font-family: "Galanogrotesque", "Helvetica Neue", Arial, sans-serif;
+  font-family: inherit;
   font-size: 0.95rem;
   font-weight: 600;
   line-height: 1;
@@ -208,14 +197,14 @@
   position: fixed;
   top: 0;
   right: 0;
-  z-index: 30;
+  z-index: 1000;
   width: 30rem;
   max-width: 92vw;
   height: 100vh;
   background: var(--gd-bg-dark);
   color: rgba(255, 255, 255, 0.92);
   box-shadow: -1.5rem 0 3rem -1rem rgba(0, 0, 0, 0.45);
-  font-family: "Galanogrotesque", "Helvetica Neue", Arial, sans-serif;
+  font-family: inherit;
   transform: translateX(100%);
   transition: transform 0.55s var(--gd-ease);
   display: flex;
@@ -301,7 +290,7 @@
 .dealer-panel__title:focus { outline: none; }
 
 .dealer-panel__title {
-  font-family: "Michroma", "Arial Narrow", Arial, sans-serif;
+  font-family: "new-science-extended", sans-serif;
   font-weight: 400;
   font-size: 1.5rem;
   line-height: 1.25;
@@ -379,8 +368,6 @@
   margin: 2rem 0 0;
   border-radius: 0.25rem;
   overflow: hidden;
-  background-repeat: no-repeat;
-  background-size: 900%;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -495,7 +482,7 @@ button.dealer-detail__link {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .map-pin, .map-pin__dot::after { animation: none; }
+  .map-pin__dot::after { animation: none; }
 }
 
 .end-cta {
@@ -523,7 +510,7 @@ button.dealer-detail__link {
 
 .end-cta__heading {
   margin: 0;
-  font-family: Galanogrotesque, "Helvetica Neue", Arial, sans-serif;
+  font-family: inherit;
   font-weight: 500;
   font-size: clamp(1.15rem, 0.95rem + 0.7vw, 1.45rem);
   line-height: 1.35;
@@ -534,3 +521,5 @@ button.dealer-detail__link {
 
 .end-cta .map-btn { transition: background 0.3s ease, color 0.3s ease, transform 0.3s var(--gd-ease); }
 .end-cta .map-btn:hover { transform: translateY(-2px); }
+
+.globe-map .mapboxgl-ctrl-top-right { top: var(--gd-top); }
