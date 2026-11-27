@@ -122,8 +122,12 @@
     endDim.className = "gd-canvas_dim";
     const shadeEl = dom("shade");
     if (shadeEl) shadeEl.after(endDim);
+    let dimValue = -1;
     function setEndDim(videoProgress) {
-      endDim.style.opacity = Math.min(1, Math.max(0, (videoProgress - DIM_FROM) / (0.98 - DIM_FROM)));
+      const value = Math.min(1, Math.max(0, (videoProgress - DIM_FROM) / (0.98 - DIM_FROM)));
+      if (value === dimValue) return;
+      dimValue = value;
+      endDim.style.opacity = value;
     }
 
     const video = isMobile ? null : document.createElement("video");
@@ -186,7 +190,7 @@
         if (!force && (playingSecond || mapShown)) return;
         let k = i;
         while (k >= 0 && !ready[k]) k--;
-        if (k < 0) return;
+        if (k < 0 || (k === shown && !force)) return;
         drawFrame(imgs[k]);
         shown = k;
       }
@@ -196,7 +200,7 @@
       return {
         count: count,
         loadAll: loadAll,
-        show: (progress) => { draw(Math.min(count - 1, Math.floor(progress * (count - 1)))); },
+        show: (progress, force) => { draw(Math.min(count - 1, Math.floor(progress * (count - 1))), force); },
         redraw: () => { draw(current, true); }
       };
     })();
@@ -254,7 +258,7 @@
       });
     }
 
-    function render(progress) {
+    function render(progress, force) {
       if (playingSecond || mapShown) return;
 
       const HOLD_END = 0.22;
@@ -264,31 +268,51 @@
       toggleEndButton(videoProgress >= 0.98);
 
       if (MobileFrames) {
-        MobileFrames.show(videoProgress);
+        MobileFrames.show(videoProgress, force);
         return;
       }
 
-      const targetTime = video.duration * videoProgress;
-      if (Math.abs(video.currentTime - targetTime) <= 0.01) {
-        drawFrame();
+      seekTarget = video.duration * videoProgress;
+      if (!seeking && Math.abs(video.currentTime - seekTarget) <= 0.01) {
+        if (force) drawFrame();
         return;
       }
-      video.addEventListener("seeked", function onSeeked() {
-        video.removeEventListener("seeked", onSeeked);
-        if (!playingSecond && !mapShown) drawFrame();
-      });
-      video.currentTime = targetTime;
+      seek();
+    }
+
+    let seekTarget = 0;
+    let seeking = false;
+    let primed = false;
+    function seek() {
+      if (seeking) return;
+      seeking = true;
+      video.currentTime = seekTarget;
+      if (primed) return;
+      primed = true;
       video.play().then(() => video.pause()).catch(() => {});
     }
 
+    if (video) video.addEventListener("seeked", () => {
+      seeking = false;
+      if (playingSecond || mapShown) return;
+      drawFrame();
+      if (Math.abs(video.currentTime - seekTarget) > 0.01) seek();
+    });
+
+    let endShown = false;
+    let prefetched = false;
     function toggleEndButton(show) {
       if (!endCta) return;
 
       if (playingSecond || mapShown) show = false;
-      endCta.classList.toggle("is-visible", show);
-      endCta.inert = !show;
+      if (show !== endShown) {
+        endShown = show;
+        endCta.classList.toggle("is-visible", show);
+        endCta.inert = !show;
+      }
 
-      if (show && trackOnScreen()) {
+      if (show && !prefetched && trackOnScreen()) {
+        prefetched = true;
         if (window.GlobeMap && window.GlobeMap.enabled()) window.GlobeMap.prefetch();
         prefetchSecondVideo();
       }
@@ -452,7 +476,7 @@
       }
 
       scrollToEnd(true);
-      if (timeline) render(timeline.scrollTrigger.progress);
+      if (timeline) render(timeline.scrollTrigger.progress, true);
     }
 
     if (endButton) endButton.addEventListener("click", onFindDealer);
@@ -479,7 +503,7 @@
       video.currentTime = 0;
       drawFrame();
       buildTimeline();
-      render(timeline.scrollTrigger.progress);
+      render(timeline.scrollTrigger.progress, true);
     });
     whenNear(loadVideo);
   }
