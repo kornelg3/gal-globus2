@@ -207,12 +207,16 @@
 
     function resizeCanvas() {
       const dpr = window.devicePixelRatio || 1;
+      const w = Math.floor(canvas.offsetWidth * dpr);
+      const h = Math.floor(canvas.offsetHeight * dpr);
+      if (w === canvas.width && h === canvas.height) return false;
 
-      canvas.width = canvas.offsetWidth * dpr;
-      canvas.height = canvas.offsetHeight * dpr;
+      canvas.width = w;
+      canvas.height = h;
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.scale(dpr, dpr);
+      return true;
     }
 
     function drawFrame(src) {
@@ -273,7 +277,7 @@
       }
 
       seekTarget = video.duration * videoProgress;
-      if (!seeking && Math.abs(video.currentTime - seekTarget) <= 0.01) {
+      if (!seeking && (seekTarget === issued || Math.abs(video.currentTime - seekTarget) <= 0.01)) {
         if (force) drawFrame();
         return;
       }
@@ -281,12 +285,16 @@
     }
 
     let seekTarget = 0;
+    let issued = null;
     let seeking = false;
+    let seekTimer = 0;
     let primed = false;
     function seek() {
       if (seeking) return;
       seeking = true;
+      issued = seekTarget;
       video.currentTime = seekTarget;
+      seekTimer = setTimeout(() => { seeking = false; }, 1500);
       if (primed) return;
       primed = true;
       video.play().then(() => video.pause()).catch(() => {});
@@ -294,12 +302,13 @@
 
     if (video) video.addEventListener("seeked", () => {
       seeking = false;
+      clearTimeout(seekTimer);
       if (playingSecond || mapShown) return;
       drawFrame();
-      if (Math.abs(video.currentTime - seekTarget) > 0.01) seek();
+      if (seekTarget !== issued) seek();
     });
 
-    let endShown = false;
+    let endShown = null;
     let prefetched = false;
     function toggleEndButton(show) {
       if (!endCta) return;
@@ -483,9 +492,10 @@
     if (backButton) backButton.addEventListener("click", resetToGlobe);
 
     ScrollTrigger.addEventListener("refresh", () => {
-      resizeCanvas();
-      if (MobileFrames) MobileFrames.redraw();
-      else drawFrame(mapShown && video2 ? video2 : null);
+      if (!resizeCanvas()) return;
+      if ((playingSecond || mapShown) && video2) drawFrame(video2);
+      else if (MobileFrames) MobileFrames.redraw();
+      else drawFrame();
     });
 
     if (pendingDealer) openSharedDealer();
