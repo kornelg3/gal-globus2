@@ -15,11 +15,72 @@
     panelBody: "#dealerPanelBody",
     panelBack: "#dealerPanelBack",
     panelCrumb: "#dealerPanelCrumb",
-    panelClose: "#dealerPanelClose"
+    panelClose: "#dealerPanelClose",
+    dealerItem: "[data-continent-group] [data-dealer]",
+    dealerLink: "a"
   }, window.GaleonDealersConfig);
 
   function dom(key) {
     return document.querySelector(CONFIG[key]);
+  }
+
+  const CONTINENT_NAMES = {
+    "europe": "Europe",
+    "north-america": "North America",
+    "central-america": "Central America",
+    "south-america": "South America",
+    "asia": "Asia",
+    "africa": "Africa",
+    "australia": "Australia"
+  };
+
+  let DEALERS = [];
+
+  function slugify(text) {
+    return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+
+  function readDealers() {
+    const coord = (el, name) => {
+      const v = parseFloat(el.getAttribute(name));
+      return Number.isFinite(v) ? v : undefined;
+    };
+    const continents = {};
+    document.querySelectorAll(CONFIG.dealerItem).forEach((el) => {
+      const link = el.querySelector(CONFIG.dealerLink);
+      const contId = el.getAttribute("data-continent");
+      const countryName = (el.getAttribute("data-country") || "").trim();
+      if (!link || !contId || !countryName) return;
+      const cont = continents[contId] || (continents[contId] = {
+        id: contId, name: CONTINENT_NAMES[contId] || contId, countries: {}
+      });
+      const countryId = slugify(countryName);
+      const country = cont.countries[countryId] || (cont.countries[countryId] = {
+        id: countryId,
+        name: countryName,
+        iso: el.getAttribute("data-iso") || "",
+        lat: coord(el, "data-country-lat"),
+        lng: coord(el, "data-country-lng"),
+        dealers: []
+      });
+      country.dealers.push({
+        slug: el.getAttribute("data-dealer"),
+        name: link.textContent.trim(),
+        page: link.href,
+        address: el.getAttribute("data-address") || "",
+        phone: el.getAttribute("data-phone") || "",
+        email: el.getAttribute("data-email") || "",
+        maps: el.getAttribute("data-maps") || "",
+        lat: coord(el, "data-lat"),
+        lng: coord(el, "data-lng")
+      });
+    });
+    DEALERS = Object.keys(continents).map((id) => {
+      const cont = continents[id];
+      cont.countries = Object.keys(cont.countries).map((k) => cont.countries[k])
+        .sort((x, y) => x.name.localeCompare(y.name, "en"));
+      return cont;
+    });
   }
 
   function dealerMapEl() {
@@ -643,16 +704,14 @@
 
   const DealerNav = { view: "continents", continentId: null, countryId: null, dealerIndex: null };
 
-  const SITE = "https://galeon.yachts";
-
   function dealerSlug(d) {
-    return d && d.page ? d.page.split("/").filter(Boolean).pop() : "";
+    return (d && d.slug) || "";
   }
 
   function findDealerBySlug(slug) {
     if (!slug) return null;
     let hit = null;
-    (window.DEALERS || []).forEach(function (cont) {
+    (DEALERS || []).forEach(function (cont) {
       (cont.countries || []).forEach(function (c) {
         (c.dealers || []).forEach(function (d, i) {
           if (!hit && dealerSlug(d) === slug) hit = { continentId: cont.id, countryId: c.id, dealerIndex: i };
@@ -729,7 +788,7 @@
   }
 
   function findContinent(id) {
-    return (window.DEALERS || []).filter(function (c) { return c.id === id; })[0] || null;
+    return (DEALERS || []).filter(function (c) { return c.id === id; })[0] || null;
   }
 
   function findCountry(cont, id) {
@@ -749,7 +808,7 @@
   }
 
   function renderContinentsView() {
-    const conts = window.DEALERS || [];
+    const conts = DEALERS || [];
     const total = conts.reduce(function (n, c) { return n + countDealers(c); }, 0);
     const countries = conts.reduce(function (n, c) { return n + (c.countries || []).length; }, 0);
 
@@ -812,7 +871,7 @@
 
     const links = [];
     if (d.page) {
-      links.push('<a class="dealer-detail__link" href="' + SITE + dealerEscape(d.page) +
+      links.push('<a class="dealer-detail__link" href="' + dealerEscape(d.page) +
         '" target="_blank" rel="noopener">Dealer page</a>');
     }
     if (d.maps) {
@@ -829,7 +888,7 @@
 
       (hasCoords ? '<div class="dealer-detail__map is-live is-loading"></div>' : "") +
 
-      (d.page
+      (d.slug
         ? '<div class="dealer-detail__links"><button class="dealer-detail__link is-secondary" type="button" ' +
           "data-share-dealer>Share location</button></div>"
         : "")
@@ -844,7 +903,7 @@
     const body = dom("panelBody");
     const back = dom("panelBack");
     const crumb = dom("panelCrumb");
-    if (!body || !Array.isArray(window.DEALERS)) return;
+    if (!body) return;
 
     const cont = DealerNav.continentId ? findContinent(DealerNav.continentId) : null;
     const country = DealerNav.countryId ? findCountry(cont, DealerNav.countryId) : null;
@@ -997,7 +1056,9 @@
 
   function init() {
     const canvas = dom("canvas");
+    readDealers();
     if (window.GlobeMap) window.GlobeMap.init({
+      dealers: DEALERS,
       escape: dealerEscape,
       countDealers: countDealers,
       goTo: dealerGoTo,

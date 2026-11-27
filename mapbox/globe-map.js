@@ -38,8 +38,10 @@ window.GlobeMap = (function () {
 
   let host = null;
   let fly = false;
+  let dealers = [];
   function init(h) {
     host = h;
+    dealers = h.dealers || [];
     fly = !!h.fly;
     if (fly) START.zoom = FLY_ZOOM;
   }
@@ -85,7 +87,7 @@ window.GlobeMap = (function () {
   }
 
   function addMarkers() {
-    (window.DEALERS || []).forEach(function (cont) {
+    dealers.forEach(function (cont) {
       const ll = CONTINENT_LNGLAT[cont.id];
       if (ll) {
         const el = pinElement("map-pin--continent", cont.name, host.countDealers(cont));
@@ -162,8 +164,8 @@ window.GlobeMap = (function () {
     "jordan": "JO", "kazakhstan": "KZ", "kingdom-of-saudi-arabia": "SA", "korea": "KR",
     "kuwait": "KW", "lebanon": "LB", "oman": "OM", "philippines": "PH", "qatar": "QA",
     "singapore": "SG", "taiwan": "TW", "thailand": "TH", "turkey": "TR",
-    "united-arab-emirates": "AE", "uae": "AE", "vietnam": "VN", "egypt": "EG", "morocco": "MA",
-    "seychelles": "SC", "australia": "AU", "new-zealand": "NZ"
+    "united-arab-emirates": "AE", "vietnam": "VN", "egypt": "EG", "morocco": "MA",
+    "seychelles": "SC", "australia": "AU", "new-zealand": "NZ", "el-salvador": "SV", "venezuela": "VE"
   };
 
   const CENTRAL_AM_ISO = ["MX", "BZ", "GT", "SV", "HN", "NI", "CR", "PA", "CU", "JM", "HT", "DO",
@@ -184,17 +186,27 @@ window.GlobeMap = (function () {
   const BASE_FILTER = ["all", ["==", ["get", "disputed"], "false"],
     ["any", ["==", "all", ["get", "worldview"]], ["in", "US", ["get", "worldview"]]]];
 
+  function isoOf(c) {
+    return c.iso || ISO[c.id] || "";
+  }
+
   function continentIsos(contId) {
-    const cont = (window.DEALERS || []).find(function (c) { return c.id === contId; });
-    return cont ? (cont.countries || []).map(function (c) { return ISO[c.id]; }).filter(Boolean) : [];
+    const cont = dealers.find(function (c) { return c.id === contId; });
+    return cont ? (cont.countries || []).map(isoOf).filter(Boolean) : [];
+  }
+
+  function countryIso(contId, countryId) {
+    const cont = dealers.find(function (c) { return c.id === contId; });
+    const country = cont && cont.countries.find(function (c) { return c.id === countryId; });
+    return (country && isoOf(country)) || "--";
   }
 
   function highlightFilter(contId, countryId) {
-    if (countryId) return ["all", BASE_FILTER, ["==", ISO_PROP, ISO[countryId] || "--"]];
+    if (countryId) return ["all", BASE_FILTER, ["==", ISO_PROP, countryIso(contId, countryId)]];
     if (!contId || !REGION[contId]) return ["==", "1", "0"];
     const own = continentIsos(contId);
     let other = [];
-    (window.DEALERS || []).forEach(function (c) { if (c.id !== contId) other = other.concat(continentIsos(c.id)); });
+    dealers.forEach(function (c) { if (c.id !== contId) other = other.concat(continentIsos(c.id)); });
     return ["all", BASE_FILTER, ["any",
       ["in", ISO_PROP, ["literal", own]],
       ["all", REGION[contId], ["!", ["in", ISO_PROP, ["literal", other]]]]]];
