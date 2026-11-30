@@ -99,6 +99,8 @@
 
     const canvas = dom("canvas");
     const ctx = canvas.getContext("2d");
+    const framesSuffix = isMobile ? "-mobile" : "";
+    const useFrames = isMobile || canvas.hasAttribute("data-frames-src" + framesSuffix);
     const videoSrc = canvas.getAttribute("data-video-src");
     const videoSrc2 = canvas.getAttribute("data-video-src-2");
     const endButton = dom("endButton");
@@ -130,7 +132,7 @@
       endDim.style.opacity = value;
     }
 
-    const video = isMobile ? null : document.createElement("video");
+    const video = useFrames ? null : document.createElement("video");
     if (video) {
       video.muted = true;
       video.preload = "auto";
@@ -161,10 +163,10 @@
       io.observe(track);
     }
 
-    const MobileFrames = (() => {
-      if (!isMobile) return null;
-      const base = (canvas.getAttribute("data-frames-src-mobile") || "").replace(/\/?$/, "/");
-      const count = parseInt(canvas.getAttribute("data-frames-count-mobile"), 10) || 0;
+    const Frames = (() => {
+      if (!useFrames) return null;
+      const base = (canvas.getAttribute("data-frames-src" + framesSuffix) || "").replace(/\/?$/, "/");
+      const count = parseInt(canvas.getAttribute("data-frames-count" + framesSuffix), 10) || 0;
       const imgs = [];
       const ready = [];
       let current = 0;
@@ -198,7 +200,6 @@
       whenNear(loadAll);
 
       return {
-        count: count,
         loadAll: loadAll,
         show: (progress, force) => { draw(Math.min(count - 1, Math.floor(progress * (count - 1))), force); },
         redraw: () => { draw(current, true); }
@@ -271,8 +272,8 @@
       setEndDim(videoProgress);
       toggleEndButton(videoProgress >= 0.98);
 
-      if (MobileFrames) {
-        MobileFrames.show(videoProgress, force);
+      if (Frames) {
+        Frames.show(videoProgress, force);
         return;
       }
 
@@ -480,7 +481,7 @@
       endDim.classList.remove("is-out");
       if (skipFrames) {
         skipFrames = false;
-        if (MobileFrames) MobileFrames.loadAll();
+        if (Frames) Frames.loadAll();
         else loadVideo();
       }
 
@@ -494,13 +495,13 @@
     ScrollTrigger.addEventListener("refresh", () => {
       if (!resizeCanvas()) return;
       if ((playingSecond || mapShown) && video2) drawFrame(video2);
-      else if (MobileFrames) MobileFrames.redraw();
+      else if (Frames) Frames.redraw();
       else drawFrame();
     });
 
     if (pendingDealer) openSharedDealer();
 
-    if (MobileFrames) {
+    if (Frames) {
       resizeCanvas();
       buildTimeline();
       return;
