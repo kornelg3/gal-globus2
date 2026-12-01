@@ -366,8 +366,12 @@ window.GlobeMap = (() => {
           style: STYLE,
           center: cam.center,
           zoom: cam.zoom,
-          attributionControl: true
+          attributionControl: false
         });
+        map.addControl(new window.mapboxgl.AttributionControl({
+          compact: false,
+          customAttribution: "NASA Earth Observatory"
+        }), "bottom-left");
         map.addControl(new window.mapboxgl.NavigationControl({ showCompass: false }), "top-right");
         const chip = host.dom("globeBack");
         if (chip) chip.addEventListener("click", () => {

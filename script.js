@@ -830,9 +830,10 @@
       dealerPinSVG() +
       '<span class="dealer-row__text"><span class="dealer-row__name">' + dealerEscape(name) + "</span>" +
       (sub ? '<span class="dealer-row__sub">' + dealerEscape(sub) + "</span>" : "") +
-      (cta ? '<span class="dealer-row__cta">' + cta + ' <span aria-hidden="true">&rarr;</span></span>' : "") +
       "</span>" +
-      (cta ? "" : '<span class="dealer-row__arrow" aria-hidden="true">&rarr;</span>') +
+      (cta
+        ? '<span class="dealer-row__cta">' + cta + "</span>"
+        : '<span class="dealer-row__arrow" aria-hidden="true">&rarr;</span>') +
       "</button></li>"
     );
   }
