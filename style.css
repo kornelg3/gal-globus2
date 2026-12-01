@@ -371,7 +371,10 @@
 
 .dealer-row__arrow {
   flex-shrink: 0;
-  color: rgba(255, 255, 255, 0.35);
+  margin-right: 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.6);
   transition: transform 0.3s var(--gd-ease), color 0.3s ease;
 }
 .dealer-row:hover .dealer-row__arrow { transform: translateX(0.3rem); color: #fff; }
