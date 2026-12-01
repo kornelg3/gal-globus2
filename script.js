@@ -4,6 +4,7 @@
 
   const CONFIG = Object.assign({
     track: ".gd-track",
+    poster: ".gd-poster",
     canvas: "#gdVideoCanvas",
     shade: "#scrollShade",
     endCta: "#endCta",
@@ -47,7 +48,9 @@
   }
 
   function absoluteUrl(href, baseUrl) {
-    try { return new URL(href || "", baseUrl).href; }
+    const raw = (href || "").trim();
+    if (!raw || raw === "#") return "";
+    try { return new URL(raw, baseUrl).href; }
     catch (e) { return ""; }
   }
 
@@ -126,14 +129,18 @@
   }
 
   function initScrollVideo() {
-    const isMobile = window.innerWidth < 992;
+    const isMobile = window.matchMedia("(max-width: 991px)").matches;
+    const hasGsap = !!(window.gsap && window.ScrollTrigger);
 
-    gsap.registerPlugin(ScrollTrigger);
+    if (hasGsap) gsap.registerPlugin(ScrollTrigger);
 
     const canvas = dom("canvas");
+    const poster = dom("poster");
     const ctx = canvas.getContext("2d");
     const framesSuffix = isMobile ? "-mobile" : "";
-    const useFrames = isMobile || canvas.hasAttribute("data-frames-src" + framesSuffix);
+    const framesSrc = (canvas.getAttribute("data-frames-src" + framesSuffix) || "").trim();
+    const framesCount = parseInt(canvas.getAttribute("data-frames-count" + framesSuffix), 10) || 0;
+    const useFrames = !!(framesSrc && framesCount > 0);
     const videoSrc = canvas.getAttribute("data-video-src");
     const videoSrc2 = canvas.getAttribute("data-video-src-2");
     const endButton = dom("endButton");
@@ -141,6 +148,9 @@
     const backButton = dom("closeMap");
     const mapToolbar = dom("mapToolbar");
 
+    function hidePoster() {
+      if (poster && !poster.hidden) poster.hidden = true;
+    }
 
     let timeline;
 
@@ -176,19 +186,23 @@
     }
 
     function loadVideo() {
-      if (!video || video.src) return;
+      if (!video || video.src || !videoSrc) return;
       video.src = videoSrc;
       video.load();
     }
 
     function whenNear(callback) {
+      if (skipFrames) return;
       const track = dom("track");
       if (!track || !("IntersectionObserver" in window)) {
         callback();
         return;
       }
       const io = new IntersectionObserver((entries) => {
-        if (skipFrames) return;
+        if (skipFrames) {
+          io.disconnect();
+          return;
+        }
         if (entries.some((e) => e.isIntersecting)) {
           io.disconnect();
           callback();
@@ -199,43 +213,130 @@
 
     const Frames = (() => {
       if (!useFrames) return null;
-      const base = (canvas.getAttribute("data-frames-src" + framesSuffix) || "").replace(/\/?$/, "/");
-      const count = parseInt(canvas.getAttribute("data-frames-count" + framesSuffix), 10) || 0;
+      const base = framesSrc.replace(/\/?$/, "/");
+      const count = framesCount;
+      const CONCURRENCY = 6;
+      const STRIDE = 8;
       const imgs = [];
       const ready = [];
+      const state = [];
+      const priority = [];
+      const order = [];
+      let orderPos = 0;
+      let active = 0;
+      let queueStarted = false;
       let current = 0;
       let shown = -1;
 
-      function load(i) {
-        if (imgs[i]) return;
+      function nextIndex() {
+        while (priority.length) {
+          const i = priority.pop();
+          if (i >= 0 && i < count && !state[i]) return i;
+        }
+        while (orderPos < order.length) {
+          const i = order[orderPos++];
+          if (!state[i]) return i;
+        }
+        return -1;
+      }
+
+      function fetchFrame(i) {
+        if (state[i]) return;
+        state[i] = 1;
+        active++;
         const img = new Image();
         img.onload = () => {
+          state[i] = 2;
           ready[i] = true;
-
-          if (i === current) draw(current);
-          else if (shown < 0 && i === 0) draw(0);
+          active--;
+          if (
+            i === current ||
+            shown < 0 ||
+            Math.abs(i - current) < Math.abs(shown - current)
+          ) {
+            draw(current);
+          }
+          pump();
+        };
+        img.onerror = () => {
+          state[i] = 2;
+          active--;
+          pump();
         };
         img.src = base + String(i + 1).padStart(5, "0") + ".avif";
         imgs[i] = img;
       }
 
-      function loadAll() { for (let i = 0; i < count; i++) load(i); }
+      function pump() {
+        while (active < CONCURRENCY) {
+          const i = nextIndex();
+          if (i < 0) return;
+          fetchFrame(i);
+        }
+      }
+
+      function loadAll(preferIndex) {
+        if (typeof preferIndex === "number" && preferIndex >= 0 && preferIndex < count && !state[preferIndex]) {
+          priority.push(preferIndex);
+        }
+        if (!queueStarted) {
+          queueStarted = true;
+          const seen = new Set();
+          const add = (i) => {
+            if (i >= 0 && i < count && !seen.has(i)) {
+              seen.add(i);
+              order.push(i);
+            }
+          };
+          add(current);
+          for (let i = 0; i < count; i += STRIDE) add(i);
+          add(count - 1);
+          for (let i = 0; i < count; i++) add(i);
+        }
+        pump();
+      }
+
+      function nearestReady(i) {
+        if (ready[i]) return i;
+        const posterShown = !!(isMobile && poster && !poster.hidden);
+        for (let d = 1; d < count; d++) {
+          if (posterShown && d > i) return -1;
+          if (i - d >= 0 && ready[i - d]) return i - d;
+          if (i + d < count && ready[i + d]) return i + d;
+        }
+        return -1;
+      }
 
       function draw(i, force) {
         current = i;
         if (!force && (playingSecond || mapShown)) return;
-        let k = i;
-        while (k >= 0 && !ready[k]) k--;
+        if (queueStarted && !state[i] && priority[priority.length - 1] !== i) {
+          priority.push(i);
+          if (priority.length > 16) priority.shift();
+          pump();
+        }
+        const k = nearestReady(i);
         if (k < 0 || (k === shown && !force)) return;
         drawFrame(imgs[k]);
         shown = k;
+        hidePoster();
       }
 
-      whenNear(loadAll);
+      if (hasGsap) {
+        whenNear(() => {
+          if (!(isMobile && poster)) fetchFrame(0);
+          if (window.scrollY > 0) loadAll();
+          else window.addEventListener("scroll", () => { if (!skipFrames) loadAll(); }, { passive: true, once: true });
+        });
+      }
 
       return {
         loadAll: loadAll,
-        show: (progress, force) => { draw(Math.min(count - 1, Math.floor(progress * (count - 1))), force); },
+        show: (progress, force) => {
+          const idx = Math.min(count - 1, Math.floor(progress * (count - 1)));
+          if (!queueStarted && idx > 0 && !skipFrames) loadAll(idx);
+          draw(idx, force);
+        },
         redraw: () => { draw(current, true); }
       };
     })();
@@ -386,6 +487,7 @@
     function playSecondVideo() {
       if (playingSecond || !videoSrc2) return;
       playingSecond = true;
+      hidePoster();
       toggleEndButton(false);
       endDim.classList.add("is-out");
       prefetchSecondVideo();
@@ -500,10 +602,12 @@
 
     function openSharedDealer() {
       playingSecond = true;
+      hidePoster();
       toggleEndButton(false);
       if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
       scrollToEnd(false);
       setLoader(true);
+      if (window.GlobeMap && window.GlobeMap.enabled()) Mapbox.load().catch(() => {});
       withDealers(() => {
         pendingDealer = findDealerBySlug(sharedSlug);
         if (!pendingDealer) setDealerUrl("");
@@ -539,27 +643,42 @@
       pendingDealer = null;
       retryDealers = null;
       endDim.classList.remove("is-out");
-      if (skipFrames) {
+      if (skipFrames && hasGsap) {
         skipFrames = false;
-        if (Frames) Frames.loadAll();
+        if (Frames) Frames.loadAll(framesCount - 1);
         else loadVideo();
       }
 
       scrollToEnd(true);
       if (timeline) render(timeline.scrollTrigger.progress, true);
+      else {
+        setEndDim(1);
+        toggleEndButton(true);
+      }
     }
 
     if (endButton) endButton.addEventListener("click", onFindDealer);
     if (backButton) backButton.addEventListener("click", resetToGlobe);
 
-    ScrollTrigger.addEventListener("refresh", () => {
-      if (!resizeCanvas()) return;
-      if ((playingSecond || mapShown) && video2) drawFrame(video2);
-      else if (Frames) Frames.redraw();
-      else drawFrame();
-    });
+    if (hasGsap) {
+      ScrollTrigger.addEventListener("refresh", () => {
+        if (!resizeCanvas()) return;
+        if ((playingSecond || mapShown) && video2) drawFrame(video2);
+        else if (Frames) Frames.redraw();
+        else drawFrame();
+      });
+    }
 
     if (sharedSlug) openSharedDealer();
+
+    if (!hasGsap) {
+      resizeCanvas();
+      if (!sharedSlug) {
+        setEndDim(1);
+        toggleEndButton(true);
+      }
+      return;
+    }
 
     if (Frames) {
       resizeCanvas();
@@ -567,6 +686,13 @@
       return;
     }
 
+    if (!video || !videoSrc) {
+      if (!sharedSlug) {
+        setEndDim(1);
+        toggleEndButton(true);
+      }
+      return;
+    }
 
     video.addEventListener("loadedmetadata", function onMeta() {
       video.removeEventListener("loadedmetadata", onMeta);
@@ -611,7 +737,7 @@
     let loading = null;
 
     function token() {
-      return window.GALEON_MAPBOX_TOKEN || CONFIG.mapboxToken;
+      return CONFIG.mapboxToken;
     }
 
     function load() {
@@ -754,10 +880,21 @@
         .addTo(mbMap);
 
       let settled = false;
-      mbMap.on("load", () => { settled = true; });
+      let tileErrors = 0;
+      let tilesLoaded = false;
+      mbMap.on("load", () => {
+        settled = true;
+        if (tileErrors > 0 && !tilesLoaded) giveUp("HTTP 403 tiles");
+      });
+      mbMap.on("sourcedata", (e) => {
+        if (e && e.tile && e.tile.state === "loaded") tilesLoaded = true;
+      });
       mbMap.on("error", (e) => {
         const err = e && e.error;
-        if (Mapbox.isFatal(err)) giveUp("HTTP " + err.status);
+        if (Mapbox.isFatal(err)) { giveUp("HTTP " + err.status); return; }
+        if (err && err.status === 403 && !tilesLoaded && ++tileErrors >= 2) {
+          giveUp("HTTP 403 tiles");
+        }
       });
 
       (function check() {
@@ -1168,7 +1305,7 @@
 
   function init() {
     const canvas = dom("canvas");
-    if (!canvas || !window.gsap || !window.ScrollTrigger) return;
+    if (!canvas) return;
     ["panel", "globeMap"].forEach((key) => {
       const el = dom(key);
       if (el) el.setAttribute("data-lenis-prevent", "");

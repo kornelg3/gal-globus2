@@ -40,7 +40,6 @@
 
 <link rel="stylesheet" href="../page.css">
 <link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="../mapbox/globe.css">
 
 </head>
 <body>
@@ -59,6 +58,10 @@
 
   <div class="gd-track">
     <div class="gd-canvas_wrapper">
+      <picture>
+        <source media="(max-width: 991px)" srcset="../globe-m/00001.avif">
+        <img class="gd-poster" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="608" height="1080" decoding="async" fetchpriority="high">
+      </picture>
       <canvas id="gdVideoCanvas" class="gd-canvas" data-video-src="../wideo-scroll.mp4" data-frames-src="../globe-d85/" data-frames-count="85" data-frames-src-mobile="../globe-m/" data-frames-count-mobile="169"></canvas>
       <div id="scrollShade" class="gd-canvas_shade"></div>
 
