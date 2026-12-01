@@ -354,6 +354,21 @@
   color: rgba(255, 255, 255, 0.7);
 }
 
+.dealer-row__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #fff;
+  transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+.dealer-row:hover .dealer-row__cta { background: #fff; border-color: #fff; color: var(--gd-bg-dark); }
+
 .dealer-row__arrow {
   flex-shrink: 0;
   color: rgba(255, 255, 255, 0.35);

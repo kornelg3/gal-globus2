@@ -824,14 +824,16 @@
     return (cont.countries || []).filter((c) => { return c.id === id; })[0] || null;
   }
 
-  function dealerRow(attr, value, name, sub) {
+  function dealerRow(attr, value, name, sub, cta) {
     return (
       '<li><button class="dealer-row" type="button" ' + attr + '="' + dealerEscape(value) + '">' +
       dealerPinSVG() +
       '<span class="dealer-row__text"><span class="dealer-row__name">' + dealerEscape(name) + "</span>" +
       (sub ? '<span class="dealer-row__sub">' + dealerEscape(sub) + "</span>" : "") +
+      (cta ? '<span class="dealer-row__cta">' + cta + ' <span aria-hidden="true">&rarr;</span></span>' : "") +
       "</span>" +
-      '<span class="dealer-row__arrow" aria-hidden="true">&rarr;</span></button></li>'
+      (cta ? "" : '<span class="dealer-row__arrow" aria-hidden="true">&rarr;</span>') +
+      "</button></li>"
     );
   }
 
@@ -876,7 +878,7 @@
       '<p class="dealer-panel__meta">' + (country.dealers || []).length + " locations</p>" +
       '<ul class="dealer-list">' +
       (country.dealers || []).map((d, i) => {
-        return dealerRow("data-go-dealer", String(i), d.name, d.address || "");
+        return dealerRow("data-go-dealer", String(i), d.name, d.address || "", "Read more");
       }).join("") +
       "</ul>"
     );

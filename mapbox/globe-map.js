@@ -56,7 +56,7 @@ window.GlobeMap = (() => {
   const COUNTRY_ZOOM = 5.5;
 
   const CONTINENT_LNGLAT = {
-    "europe": [12, 50],
+    "europe": [19.4, 52.1],
     "north-america": [-98, 40],
     "central-america": [-86, 15],
     "south-america": [-60, -15],
