@@ -541,3 +541,14 @@ button.dealer-detail__link {
 .end-cta .map-btn:hover { transform: translateY(-2px); }
 
 .globe-map .mapboxgl-ctrl-top-right { top: var(--gd-top); }
+
+@supports (text-box: trim-both cap alphabetic) {
+  .map-btn,
+  .dealer-panel__back,
+  .dealer-detail__link { display: block; text-box: trim-both cap alphabetic; }
+  .dealer-row__cta { display: inline-block; text-box: trim-both cap alphabetic; }
+  .map-btn { padding-block: calc(1.05rem + 0.165em); }
+  .dealer-panel__back { padding-block: calc(0.4rem + 0.44em); }
+  .dealer-detail__link { padding-block: calc(0.65rem + 0.44em); }
+  .dealer-row__cta { padding-block: calc(0.35rem + 0.44em); }
+}
