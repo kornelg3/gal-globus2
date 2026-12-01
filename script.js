@@ -21,6 +21,7 @@
     panelClose: "#dealerPanelClose",
     dealerItem: "[data-continent-group] [data-dealer]",
     dealerLink: "a",
+    dealersUrl: "/dealers",
     mapboxToken: "pk.eyJ1Ijoia29ybmVsZzMiLCJhIjoiY211cXZsczA2MDFvODJ5cXh4amljdnFoOCJ9.tqLNW3kToz6EGIYgqIYhSw"
   }, window.GaleonDealersConfig);
 
@@ -38,19 +39,25 @@
     "australia": "Australia"
   };
 
-  let DEALERS = [];
+  const DEALERS = [];
+  const DEALERS_TIMEOUT = 10000;
 
   function slugify(text) {
     return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   }
 
-  function readDealers() {
+  function absoluteUrl(href, baseUrl) {
+    try { return new URL(href || "", baseUrl).href; }
+    catch (e) { return ""; }
+  }
+
+  function readDealers(root, baseUrl) {
     const coord = (el, name) => {
       const v = parseFloat(el.getAttribute(name));
       return Number.isFinite(v) ? v : undefined;
     };
     const continents = {};
-    document.querySelectorAll(CONFIG.dealerItem).forEach((el) => {
+    root.querySelectorAll(CONFIG.dealerItem).forEach((el) => {
       const link = el.querySelector(CONFIG.dealerLink);
       const contId = el.getAttribute("data-continent");
       const countryName = (el.getAttribute("data-country") || "").trim();
@@ -70,7 +77,7 @@
       country.dealers.push({
         slug: el.getAttribute("data-dealer"),
         name: link.textContent.trim(),
-        page: link.href,
+        page: absoluteUrl(link.getAttribute("href"), baseUrl),
         address: el.getAttribute("data-address") || "",
         phone: el.getAttribute("data-phone") || "",
         email: el.getAttribute("data-email") || "",
@@ -79,12 +86,38 @@
         lng: coord(el, "data-lng")
       });
     });
-    DEALERS = Object.keys(continents).map((id) => {
+    Object.keys(continents).forEach((id) => {
       const cont = continents[id];
       cont.countries = Object.keys(cont.countries).map((k) => cont.countries[k])
         .sort((x, y) => x.name.localeCompare(y.name, "en"));
-      return cont;
+      DEALERS.push(cont);
     });
+  }
+
+  let dealersRequest = null;
+  let retryDealers = null;
+  function loadDealers() {
+    if (DEALERS.length) return Promise.resolve();
+    if (!dealersRequest) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => { ctl.abort(); }, DEALERS_TIMEOUT);
+      dealersRequest = Promise.resolve()
+        .then(() => fetch(CONFIG.dealersUrl, { signal: ctl.signal }))
+        .then((res) => {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.text().then((html) => {
+            readDealers(new DOMParser().parseFromString(html, "text/html"), res.url);
+            if (!DEALERS.length) throw new Error("no dealers in " + res.url);
+          });
+        })
+        .finally(() => { clearTimeout(timer); })
+        .catch((err) => {
+          dealersRequest = null;
+          console.warn("[GaleonDealers] Dealer list did not load.", err);
+          throw err;
+        });
+    }
+    return dealersRequest;
   }
 
   function dealerMapEl() {
@@ -115,8 +148,9 @@
 
     let mapShown = false;
 
-    let pendingDealer = sharedDealerFromUrl();
-    let skipFrames = !!pendingDealer;
+    const sharedSlug = sharedSlugFromUrl();
+    let pendingDealer = null;
+    let skipFrames = !!sharedSlug;
 
     const DIM_FROM = 0.8;
     const SECOND_VIDEO_TIMEOUT = 8000;
@@ -323,6 +357,7 @@
 
       if (show && !prefetched && trackOnScreen()) {
         prefetched = true;
+        loadDealers().catch(() => {});
         if (window.GlobeMap && window.GlobeMap.enabled()) window.GlobeMap.prefetch();
         prefetchSecondVideo();
       }
@@ -366,7 +401,9 @@
       v2.addEventListener("playing", function onPlaying() {
         v2.removeEventListener("playing", onPlaying);
         if (window.GlobeMap && window.GlobeMap.enabled()) {
-          setTimeout(() => { window.GlobeMap.prepare().catch(() => {}); }, 150);
+          setTimeout(() => {
+            loadDealers().then(() => window.GlobeMap.prepare()).catch(() => {});
+          }, 150);
         }
       });
 
@@ -389,7 +426,7 @@
         cancelAnimationFrame(rafId);
         v2.pause();
         drawFrame(v2);
-        showMap();
+        withDealers(showMap);
       }
       v2.addEventListener("ended", finish);
       v2.addEventListener("error", finish);
@@ -411,10 +448,14 @@
       }, showFallback);
     }
 
-    function showFallback() {
+    function endLoading() {
       setLoader(false);
       mapShown = true;
       setToolbar(true);
+    }
+
+    function showFallback() {
+      endLoading();
       if (pendingDealer) openPendingDealer();
       else openDealerPanel(null);
     }
@@ -430,6 +471,20 @@
       if (loader) loader.classList.toggle("is-visible", on);
     }
 
+    function withDealers(next) {
+      loadDealers().then(next, showLoadError);
+    }
+
+    function showLoadError() {
+      endLoading();
+      showDealersError();
+      retryDealers = () => {
+        closeDealerPanel();
+        setLoader(true);
+        withDealers(showMap);
+      };
+    }
+
     function onFindDealer() {
       if (playingSecond) return;
       if (videoSrc2) {
@@ -440,7 +495,7 @@
       toggleEndButton(false);
       endDim.classList.add("is-out");
       setLoader(true);
-      showMap();
+      withDealers(showMap);
     }
 
     function openSharedDealer() {
@@ -449,7 +504,11 @@
       if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
       scrollToEnd(false);
       setLoader(true);
-      showMap();
+      withDealers(() => {
+        pendingDealer = findDealerBySlug(sharedSlug);
+        if (!pendingDealer) setDealerUrl("");
+        showMap();
+      });
     }
 
     function scrollToEnd(smooth) {
@@ -478,6 +537,7 @@
       mapShown = false;
       playingSecond = false;
       pendingDealer = null;
+      retryDealers = null;
       endDim.classList.remove("is-out");
       if (skipFrames) {
         skipFrames = false;
@@ -499,7 +559,7 @@
       else drawFrame();
     });
 
-    if (pendingDealer) openSharedDealer();
+    if (sharedSlug) openSharedDealer();
 
     if (Frames) {
       resizeCanvas();
@@ -749,9 +809,8 @@
     return hit;
   }
 
-  function sharedDealerFromUrl() {
-    try { return findDealerBySlug(new URLSearchParams(window.location.search).get("dealer")); }
-    catch (e) { return null; }
+  function sharedSlugFromUrl() {
+    return new URLSearchParams(window.location.search).get("dealer");
   }
 
   function setDealerUrl(slug) {
@@ -1026,6 +1085,20 @@
     setDealerPanelOpen(true);
   }
 
+  function showDealersError() {
+    const body = dom("panelBody");
+    if (!body) return;
+    setNav("", "");
+    body.innerHTML =
+      '<p class="dealer-panel__eyebrow">Galeon dealer network</p>' +
+      '<h2 class="dealer-panel__title">Dealers did not load</h2>' +
+      '<p class="dealer-panel__meta">Tap Find a dealer to try again, or open the full list of dealers.</p>' +
+      '<div class="dealer-detail__links"><a class="dealer-detail__link" href="' +
+      dealerEscape(CONFIG.dealersUrl) + '">See all dealers</a></div>';
+    setDealerPanelOpen(true);
+    focusPanelTitle();
+  }
+
   function closeDealerPanel() {
     DealerMap.destroy();
     setDealerPanelOpen(false);
@@ -1052,7 +1125,15 @@
       dealerGoBack();
       focusPanelTitle();
     });
-    if (openAll) openAll.addEventListener("click", () => { openDealerPanel(null); });
+    if (openAll) openAll.addEventListener("click", () => {
+      if (retryDealers) {
+        const retry = retryDealers;
+        retryDealers = null;
+        retry();
+        return;
+      }
+      openDealerPanel(null);
+    });
 
     if (body) {
       body.addEventListener("click", (e) => {
@@ -1092,7 +1173,7 @@
       const el = dom(key);
       if (el) el.setAttribute("data-lenis-prevent", "");
     });
-    readDealers();
+    readDealers(document, window.location.href);
     if (window.GlobeMap) window.GlobeMap.init({
       dealers: DEALERS,
       escape: dealerEscape,
