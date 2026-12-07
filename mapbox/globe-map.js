@@ -48,9 +48,6 @@ window.GlobeMap = (() => {
   let withPanel = false;
 
   function panelEl() { return host.dom("panel"); }
-  function setPanelOpen(open) {
-    host.setPanelOpen(open);
-  }
 
   const MAX_ZOOM = 8;
   const COUNTRY_ZOOM = 5.5;
@@ -90,10 +87,7 @@ window.GlobeMap = (() => {
       const ll = CONTINENT_LNGLAT[cont.id];
       if (ll) {
         const el = pinElement("map-pin--continent", cont.name, host.countDealers(cont));
-        el.addEventListener("click", () => {
-          if (isMobile()) host.goTo("continent", { continentId: cont.id, countryId: null });
-          else host.openPanel(cont.id);
-        });
+        el.addEventListener("click", () => { host.openPanel(cont.id); });
         markers.push({ kind: "continent", continentId: cont.id, el: el,
           marker: new window.mapboxgl.Marker({ element: el }).setLngLat(ll).addTo(map) });
       }
@@ -102,11 +96,6 @@ window.GlobeMap = (() => {
         const el = pinElement("map-pin--country", c.name, (c.dealers || []).length);
         el.style.display = "none";
         el.addEventListener("click", () => {
-          if (isMobile()) {
-            host.goTo("country", { continentId: cont.id, countryId: c.id });
-            setPanelOpen(true);
-            return;
-          }
           host.openPanel(cont.id);
           host.goTo("country", { countryId: c.id });
         });
@@ -131,7 +120,8 @@ window.GlobeMap = (() => {
     const panel = panelEl();
     if (isMobile()) {
       const h = withPanel && panel ? panel.offsetHeight : 0;
-      return { top: 70, bottom: h + 40, left: 40, right: 40 };
+      const room = map ? map.getContainer().clientHeight - 230 : h + 40;
+      return { top: 70, bottom: Math.max(40, Math.min(h + 40, room)), left: 40, right: 40 };
     }
     const w = withPanel && panel ? panel.offsetWidth : 0;
     return { top: 110, bottom: 150, left: 120, right: w + 120 };
@@ -254,14 +244,7 @@ window.GlobeMap = (() => {
     const countryId = (contId && nav.countryId) || null;
     const dealerIdx = countryId && nav.view === "dealer" ? nav.dealerIndex : null;
 
-    if (isMobile()) {
-      withPanel = !!countryId;
-      if (nav && nav.view === "continent") setPanelOpen(false);
-    } else {
-      withPanel = !!contId;
-    }
-    const chip = host.dom("globeBack");
-    if (chip) chip.hidden = !(isMobile() && nav && nav.view === "continent");
+    withPanel = isMobile() ? !!nav : !!contId;
 
     markers.forEach((m) => {
       let visible;
@@ -278,12 +261,12 @@ window.GlobeMap = (() => {
 
     setHighlight(contId, countryId);
 
-    const key = [contId, countryId, dealerIdx].join("|");
+    const key = [contId, countryId, dealerIdx, withPanel].join("|");
     if (key === shownKey) return;
     shownKey = key;
 
     if (!contId) {
-      map.flyTo({ center: start().center, zoom: start().zoom, padding: padding(false), duration: 1400 });
+      map.flyTo({ center: start().center, zoom: start().zoom, padding: padding(withPanel), duration: 1400 });
       return;
     }
     const pick = (fn) => { return markers.filter(fn); };
@@ -348,7 +331,7 @@ window.GlobeMap = (() => {
     const target = start();
     if (target === europeStart()) return;
     setTimeout(() => {
-      if (!map || (shownKey && shownKey !== "||") || map.isMoving()) return;
+      if (!map || (shownKey && !shownKey.startsWith("||")) || map.isMoving()) return;
       map.flyTo(Object.assign({}, target, { padding: padding(false), duration: HOME_FLY_MS }));
     }, HOME_PAUSE);
   }
@@ -373,10 +356,6 @@ window.GlobeMap = (() => {
           customAttribution: "NASA Earth Observatory"
         }), "bottom-left");
         map.addControl(new window.mapboxgl.NavigationControl({ showCompass: false }), "top-right");
-        const chip = host.dom("globeBack");
-        if (chip) chip.addEventListener("click", () => {
-          host.goTo("continents", { continentId: null, countryId: null });
-        });
         map.on("click", pickNearestPin);
 
         map.on("error", function onErr(e) {

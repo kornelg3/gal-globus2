@@ -14,7 +14,6 @@
     openAll: "#openAllDealers",
     loader: "#globeLoader",
     globeMap: "#globeMap",
-    globeBack: "#globeBack",
     panel: "#dealerPanel",
     panelBody: "#dealerPanelBody",
     panelBack: "#dealerPanelBack",
@@ -510,7 +509,7 @@
       });
 
       function start() {
-        v2.play().catch(() => {});
+        v2.play().catch(finish);
         renderLoop();
       }
       if (v2.readyState >= 1) start();
@@ -568,6 +567,23 @@
       mapToolbar.inert = !on;
     }
 
+    function setPageLock(on) {
+      document.documentElement.classList.toggle("gd-map-open", on);
+      if (window.lenis) {
+        if (on) window.lenis.stop();
+        else window.lenis.start();
+      }
+      redrawCanvas();
+      scrollToEnd(!on);
+    }
+
+    function redrawCanvas() {
+      if (!resizeCanvas()) return;
+      if ((playingSecond || mapShown) && video2) drawFrame(video2);
+      else if (Frames) Frames.redraw();
+      else drawFrame();
+    }
+
     function setLoader(on) {
       const loader = dom("loader");
       if (loader) loader.classList.toggle("is-visible", on);
@@ -589,6 +605,7 @@
 
     function onFindDealer() {
       if (playingSecond) return;
+      setPageLock(true);
       if (videoSrc2) {
         playSecondVideo();
         return;
@@ -605,7 +622,7 @@
       hidePoster();
       toggleEndButton(false);
       if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
-      scrollToEnd(false);
+      setPageLock(true);
       setLoader(true);
       if (window.GlobeMap && window.GlobeMap.enabled()) Mapbox.load().catch(() => {});
       withDealers(() => {
@@ -649,7 +666,7 @@
         else loadVideo();
       }
 
-      scrollToEnd(true);
+      setPageLock(false);
       if (timeline) render(timeline.scrollTrigger.progress, true);
       else {
         setEndDim(1);
@@ -662,10 +679,8 @@
 
     if (hasGsap) {
       ScrollTrigger.addEventListener("refresh", () => {
-        if (!resizeCanvas()) return;
-        if ((playingSecond || mapShown) && video2) drawFrame(video2);
-        else if (Frames) Frames.redraw();
-        else drawFrame();
+        redrawCanvas();
+        if (document.documentElement.classList.contains("gd-map-open")) scrollToEnd(false);
       });
     }
 
@@ -1293,11 +1308,7 @@
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       const panel = dom("panel");
-      if (!panel || !panel.classList.contains("is-open")) {
-        const chip = dom("globeBack");
-        if (chip && !chip.hidden) dealerGoTo("continents", { continentId: null, countryId: null });
-        return;
-      }
+      if (!panel || !panel.classList.contains("is-open")) return;
       if (DealerNav.view === "continents") closeDealerPanel();
       else dealerGoBack();
     });
@@ -1317,7 +1328,6 @@
       countDealers: countDealers,
       goTo: dealerGoTo,
       openPanel: openDealerPanel,
-      setPanelOpen: setDealerPanelOpen,
       dom: dom,
       mapbox: Mapbox,
       fly: !canvas.getAttribute("data-video-src-2")
